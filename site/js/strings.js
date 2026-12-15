@@ -531,7 +531,7 @@ export const S = {
       intro: 'שינויים במה שמוצג באתר: תוצאות, מיקומים, שמות, תרחישים, המלצות לנשיא והערות מתוארכות. הנימוקים המלאים ביומן ההחלטות.',
       logLink: 'יומן ההחלטות',
       logUrl: 'https://github.com/Lioo7/mi-im-mi/blob/main/docs/research/decisions.md',
-      kinds: { results: 'תוצאות', placement: 'מיקום', name: 'שם', scenario: 'תרחיש', recommendations: 'המלצות לנשיא', notes: 'הערה מתוארכת', sources: 'מקורות' },
+      kinds: { results: 'תוצאות', placement: 'מיקום', name: 'שם', scenario: 'תרחיש', recommendations: 'המלצות לנשיא', notes: 'הערה מתוארכת', sources: 'מקורות', redlines: 'קווים אדומים' },
       placement: (p, t, from, to) => `${p}, ${t}: מ-״${from}״ ל-״${to}״`,
     },
     // Data download (#18): the files are site/download/, written by scripts/export-download.mjs. positionNote and license

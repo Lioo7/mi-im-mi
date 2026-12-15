@@ -154,14 +154,21 @@ test('media scenarios, share text (#1): the supporters\' and abstainers\' clashe
   assert.equal(peripheryClashes(ctx, sc('segal-unity')), null);
 });
 
-test('red-line summary (#14) on the real data: none in the first three media scenarios, four in the Haredi one, two in the coalition bloc', async () => {
+test('red-line summary (#14) on the real data: none in the change-bloc scenario with the Arab parties, the audit\'s gains (#64) in the others, nine in the Haredi one, two in the coalition bloc', async () => {
   const { contextFor, redLinesCrossed, completions, presets } = await import('../site/js/compat.js');
   const { topics, positions, scenarios } = loadData();
   const ctx = contextFor({ meta: { ...meta, mode: 'results' }, parties, topics, positions, results });
-  for (const sc of scenarios.scenarios.filter((x) => x.id !== 'change-haredim')) assert.deepEqual(redLinesCrossed(ctx, sc.members), [], sc.id);
-  // ישראל ביתנו's draft and inquiry red lines and the Haredi parties' draft red lines: the 4 of #31's example.
-  assert.deepEqual(redLinesCrossed(ctx, scenarios.scenarios.find((x) => x.id === 'change-haredim').members), [
-    { partyId: 'yisrael-beiteinu', topicId: 'draft' }, { partyId: 'utj', topicId: 'draft' }, { partyId: 'shas', topicId: 'draft' }, { partyId: 'yisrael-beiteinu', topicId: 'inquiry' },
+  const crossedIn = (id) => redLinesCrossed(ctx, scenarios.scenarios.find((x) => x.id === id).members);
+  // #64 (15.12.2026): ישר! and ביחד × draft and זהות × Gaza are red lines too (before: none in these three).
+  assert.deepEqual(crossedIn('change-arab-not-opposing'), []);
+  assert.deepEqual(crossedIn('likud-yashar-right'), [{ partyId: 'yashar', topicId: 'draft' }, { partyId: 'zehut', topicId: 'gaza' }]);
+  assert.deepEqual(crossedIn('segal-unity'), [{ partyId: 'yashar', topicId: 'draft' }, { partyId: 'together', topicId: 'draft' }, { partyId: 'zehut', topicId: 'gaza' }]);
+  // ישראל ביתנו's draft and inquiry red lines and the Haredi parties' draft red lines (#31's four), and since #64
+  // ישר!, ביחד and הדמוקרטים × draft and הדמוקרטים × inquiry and religion: nine.
+  assert.deepEqual(crossedIn('change-haredim'), [
+    { partyId: 'yashar', topicId: 'draft' }, { partyId: 'together', topicId: 'draft' }, { partyId: 'democrats', topicId: 'draft' },
+    { partyId: 'yisrael-beiteinu', topicId: 'draft' }, { partyId: 'utj', topicId: 'draft' }, { partyId: 'shas', topicId: 'draft' },
+    { partyId: 'democrats', topicId: 'inquiry' }, { partyId: 'yisrael-beiteinu', topicId: 'inquiry' }, { partyId: 'democrats', topicId: 'religion' },
   ]);
   const bloc = presets(ctx).coalition.members;
   const crossed = redLinesCrossed(ctx, bloc);

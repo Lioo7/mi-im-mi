@@ -49,7 +49,7 @@
   | 2 | פער מהותי |
   | 3 ומעלה, או 2 כשאחת המפלגות הצהירה על קו אדום | סתירה חזיתית |
 
-- **קו אדום** מסומן רק כשמפלגה אמרה במילים שלה שבלי הנושא היא לא תיכנס לממשלה (5 מקרים). בתמונת המצב שורה אחת מונה את הקווים האדומים שנחצים בתוך הקואליציה (קו אדום של חברה, כשחברה אחרת רחוקה ממנה 2 דרגות או יותר), או אומרת שאין כאלה. בחלונית של התא, מתחת ל-🚩, מופיעות המילים של המפלגה עצמה, עם ייחוס וקישור למקור ([#49](https://github.com/Lioo7/mi-im-mi/issues/49)).
+- **קו אדום** מסומן רק כשמפלגה אמרה במילים שלה שבלי הנושא היא לא תיכנס לממשלה (12 מקרים). בתמונת המצב שורה אחת מונה את הקווים האדומים שנחצים בתוך הקואליציה (קו אדום של חברה, כשחברה אחרת רחוקה ממנה 2 דרגות או יותר), או אומרת שאין כאלה. בחלונית של התא, מתחת ל-🚩, מופיעות המילים של המפלגה עצמה, עם ייחוס וקישור למקור ([#49](https://github.com/Lioo7/mi-im-mi/issues/49)).
 - **אין ציון כולל.** האתר מציג את הנושאים עם הפערים הגדולים ביותר, מה מאחד את הקואליציה, ואיזו מפלגה מייצרת הכי הרבה חיכוך.
 - **תפקידים והצבעת אמון:** ההתנגשויות נבדקות רק בין חברות הקואליציה, והפערים של תומכות ונמנעות מוצגים בנפרד. בעד = חברות הקואליציה והתומכות, נגד = כל השאר חוץ מהנמנעות, והממשלה זוכה באמון כשבעד > נגד. כרטיס "מנדטים והצבעת אמון" מראה כמה מחברות הקואליציה נחוצות לרוב. הפירוט המלא [בעמוד "איך זה עובד"](https://mi-im-mi-2026.netlify.app/#method).
 - **מה חסר לרוב של 61:** הצירופים הקטנים ביותר של מפלגות נוספות שמביאים את חברות הקואליציה לבדן ל-61. קודם צירופים עם הכי מעט מפלגות, ואז לפי מספר המנדטים שנוספים. לכל צירוף: כמה נושאים בסתירה חזיתית וכמה מהם חדשים, ואילו קווים אדומים הוא חוצה לראשונה. מידע, לא המלצה.
@@ -239,7 +239,7 @@ axe ו-Lighthouse רצים דרך `npx` בגרסאות נעולות (ההורד�
   - 1 = minor gap
   - 2 = substantial gap
   - ≥3, or 2 when a party has declared a red line = head-on clash
-- **Red lines:** marked only when a party said in its own words that it would not join a government without the topic (5 cases). The cell's sheet shows, under the 🚩, the party's own words with attribution and a link to the source ([#49](https://github.com/Lioo7/mi-im-mi/issues/49)). The summary counts the red lines crossed within the coalition, or says there are none.
+- **Red lines:** marked only when a party said in its own words that it would not join a government without the topic (12 cases). The cell's sheet shows, under the 🚩, the party's own words with attribution and a link to the source ([#49](https://github.com/Lioo7/mi-im-mi/issues/49)). The summary counts the red lines crossed within the coalition, or says there are none.
 - **No overall score:** there are no per-pair judgment calls and no single number.
 
 **Neutrality and verification.**

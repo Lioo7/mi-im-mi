@@ -16,6 +16,7 @@ export const NAMES = {
   'פייסבוק': 'Facebook', 'כיפה': 'Kipa',
   'יעקב אשר': 'Yaakov Asher', 'אביגדור ליברמן': 'Avigdor Liberman', 'כיכר השבת': 'Kikar HaShabbat',
   'פגוש את העיתונות': 'Meet the Press', 'גלי צה״ל': 'Army Radio (Galei Tzahal)',
+  'יאיר גולן': 'Yair Golan', 'ירון זליכה': 'Yaron Zelicha', 'מסיבת עיתונאים': 'press conference', 'X': 'X', '103FM': '103FM',
   'ועדת החוקה, חוק ומשפט של הכנסת, פרוטוקול 828': 'Knesset Constitution, Law and Justice Committee, protocol 828',
 };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -505,7 +506,7 @@ export const S = {
       intro: 'Changes to what the site shows: results, placements, names, scenarios, recommendations to the President and dated notes. The full reasoning is in the decision log (in Hebrew).',
       logLink: 'decision log',
       logUrl: 'https://github.com/Lioo7/mi-im-mi/blob/main/docs/research/decisions.md',
-      kinds: { results: 'Results', placement: 'Placement', name: 'Name', scenario: 'Scenario', recommendations: 'Recommendations to the President', notes: 'Dated note', sources: 'Sources' },
+      kinds: { results: 'Results', placement: 'Placement', name: 'Name', scenario: 'Scenario', recommendations: 'Recommendations to the President', notes: 'Dated note', sources: 'Sources', redlines: 'Red lines' },
       placement: (p, t, from, to) => `${p}, ${t}: from "${from}" to "${to}"`,
     },
     // Data download (#18); see strings.js.

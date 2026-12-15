@@ -1,6 +1,12 @@
 {
-  "reviewed": "c278e1a609700cb4dde100aa8a5a1ad4801ff48453513528077ce27f7c4b479b",
+  "reviewed": "1682ffe08c5927d4eba208b6a788b5246ba0cf37872081a7b84539a260c8c39c",
   "entries": [
+    {
+      "date": "2026-12-15",
+      "kind": "redlines",
+      "he": "תיקון, נכון לערב הבחירות: סימון קו אדום (🚩) נוסף בשבעה תאים: {party:yashar} × {topic:draft}, {party:together} × {topic:draft}, {party:democrats} × {topic:draft}, {party:democrats} × {topic:inquiry}, {party:democrats} × {topic:religion}, {party:kalkalit} × {topic:draft}, {party:zehut} × {topic:gaza}. בכל אחד מהם המפלגה או מנהיגה אמרו בלשונם, עד 27.10.2026, שזה תנאי לישיבה בממשלה או לתמיכה בה. כל 14 המפלגות נבדקו באותו מבחן ובאותו תקציב חיפוש. המיקומים לא השתנו, וחמשת הקווים האדומים הקודמים נשארו.",
+      "en": "Correction, as of election eve: a red-line mark (🚩) was added to seven cells: {party:yashar} × {topic:draft}, {party:together} × {topic:draft}, {party:democrats} × {topic:draft}, {party:democrats} × {topic:inquiry}, {party:democrats} × {topic:religion}, {party:kalkalit} × {topic:draft}, {party:zehut} × {topic:gaza}. In each, the party or its leader said in their own words, by 27 Oct 2026, that this is a condition for sitting in or supporting a government. All 14 parties were checked with the same test and the same search budget. The placements did not change, and the five earlier red lines stay."
+    },
     {
       "date": "2026-11-12",
       "kind": "recommendations",
