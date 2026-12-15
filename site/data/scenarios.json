@@ -43,5 +43,26 @@
         { "outlet": "mako", "date": "2026-11-07", "url": "https://www.mako.co.il/news-politics/2026_q4/Article-f32c2fa7637b1a1027.htm", "denialBy": "shas", "en": { "outlet": "N12 (Mako)" } }
       ]
     }
-  ]
+  ],
+  "government": {
+    "number": 38,
+    "swornIn": "2026-12-10",
+    "members": ["yashar", "together", "democrats", "yisrael-beiteinu", "utj"],
+    "supporters": ["raam"],
+    "abstainers": ["joint-list"],
+    "sources": [
+      { "outlet": "הכנסת", "date": "2026-12-10", "url": "https://fs.knesset.gov.il/26/Plenum/26_ptm_16958201.doc", "en": { "outlet": "The Knesset" } }
+    ],
+    "vote": { "date": "2026-12-10", "for": 58, "against": 50, "abstained": 11, "absent": 1, "url": "https://fs.knesset.gov.il/26/Plenum/26_ptm_16958201.doc" },
+    "notes": [
+      {
+        "party": "together",
+        "he": "ב-10.12.2026 הצביעו 11 מ-12 חברי הכנסת של {party:together} בעד הממשלה, ונפתלי בנט הצביע נגד.",
+        "en": "On 10 Dec 2026, 11 of the 12 Knesset members of {party:together} voted for the government, and Naftali Bennett voted against.",
+        "sources": [
+          { "outlet": "הכנסת", "date": "2026-12-10", "url": "https://fs.knesset.gov.il/26/Plenum/26_ptm_16958201.doc", "en": { "outlet": "The Knesset" } }
+        ]
+      }
+    ]
+  }
 }

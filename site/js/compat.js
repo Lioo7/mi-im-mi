@@ -799,6 +799,20 @@ export function locationFor(ctx, state, route, search = '', lang = 'he', pair = 
   return `${search}#${route}${s}${extra ? `${s ? '&' : '?'}${extra}` : ''}`;
 }
 
+// The landing (#57, results mode): a location with no view, no coalition state and no pair, e.g. `/`, `/#` or
+// `/#?l=en` (the /en/ entry page's redirect). Takes parseLocation's result; legacy `?m=` links are moved into the
+// fragment before this runs, and are not a landing either way.
+/** @param {{ route: string, fromFragment: boolean, legacy: boolean, pair: (string | null)[] }} loc */
+export const isLanding = (loc) => loc.route === '' && !loc.fromFragment && !loc.legacy && !loc.pair.some(Boolean);
+
+// The state has exactly the government's roles (#57): the same three sets, in any order. The base party is not a role.
+/** @param {{ members: string[], supporters?: string[], abstainers?: string[] }} state @param {{ members: string[], supporters?: string[], abstainers?: string[] } | null | undefined} gov */
+export function sameRoles(state, gov) {
+  if (!gov) return false;
+  const same = (/** @type {string[]} */ a = [], /** @type {string[]} */ b = []) => a.length === b.length && new Set([...a, ...b]).size === a.length && new Set(a).size === a.length && new Set(b).size === b.length;
+  return same(state.members, gov.members) && same(state.supporters, gov.supporters) && same(state.abstainers, gov.abstainers);
+}
+
 // The /en/ entry page (#21): link previews can't see the fragment, so English share links go to /en/#…, a static page
 // with English OG tags whose script calls this and redirects to /#…. Keeps the view and every parameter verbatim (b, m,
 // o, a, p), drops any other l=, and adds l=en. The fragment never reaches the server or the query.

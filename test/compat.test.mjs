@@ -925,6 +925,37 @@ test('enEntryHash: the /en/ entry page keeps the view and every parameter verbat
   assert.ok(enEntryHash('#results?m=likud').startsWith('#'));
 });
 
+test('isLanding (#57): no view, no coalition and no pair; a language alone still lands', async () => {
+  const { isLanding, parseLocation, enEntryHash } = await import('../site/js/compat.js');
+  const ids = ['likud', 'yashar', 'together', 'raam'];
+  const at = (search, hash) => isLanding(parseLocation({ search, hash }, ids));
+  assert.ok(at('', ''));
+  assert.ok(at('', '#'));
+  assert.ok(at('', '#?l=en'));
+  assert.ok(at('', enEntryHash('')), 'the /en/ redirect with no fragment');
+  assert.ok(at('?s=wa', ''), 'another query param is not state');
+  assert.ok(!at('', '#build'));
+  assert.ok(!at('', '#results'));
+  assert.ok(!at('', '#method'));
+  assert.ok(!at('', '#?m=likud'), 'coalition state with no view');
+  assert.ok(!at('', '#?a=raam&l=en'));
+  assert.ok(!at('', '#?p=likud,yashar'));
+  assert.ok(!at('?m=likud,yashar', ''), 'a legacy query link');
+});
+
+test('sameRoles (#57): the same three role sets in any order; the base is ignored, a role swap is not', async () => {
+  const { sameRoles } = await import('../site/js/compat.js');
+  const gov = { members: ['a', 'b', 'c'], supporters: ['s'], abstainers: ['x'] };
+  assert.ok(sameRoles({ base: null, members: ['c', 'a', 'b'], supporters: ['s'], abstainers: ['x'] }, gov));
+  assert.ok(sameRoles({ base: 'b', members: ['a', 'b', 'c'], supporters: ['s'], abstainers: ['x'] }, gov));
+  assert.ok(!sameRoles({ members: ['a', 'b', 'c'], supporters: ['x'], abstainers: ['s'] }, gov), 'roles swapped');
+  assert.ok(!sameRoles({ members: ['a', 'b'], supporters: ['s'], abstainers: ['x'] }, gov), 'a member missing');
+  assert.ok(!sameRoles({ members: ['a', 'b', 'c', 'd'], supporters: ['s'], abstainers: ['x'] }, gov), 'an extra member');
+  assert.ok(!sameRoles({ members: ['a', 'b', 'c'], supporters: ['s'], abstainers: [] }, gov), 'an abstainer missing');
+  assert.ok(!sameRoles({ members: ['a', 'a', 'b'], supporters: ['s'], abstainers: ['x'] }, gov), 'duplicates are not a match');
+  assert.ok(!sameRoles({ members: ['a', 'b', 'c'] }, null));
+});
+
 // #15: seats at each axis label in the topic sheet.
 test('seatsByPosition: members only, in axis order, and the total is the members\' seats', () => {
   const ctx = fixture([P('a', 't1', -2), P('b', 't1', 1), P('c', 't1', 1), P('d', 't1', null), P('e', 't1', 2)]);

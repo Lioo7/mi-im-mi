@@ -2,7 +2,7 @@
 // Usage: node scripts/validate.mjs
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, MERGED, exists, readJson, loadData, validateParties, validateTopics, validatePositions, validateResults, validateScenarios, validateRecommendations, validateEnglish, validateEvidence, validateDownload, DOWNLOAD_DIR, DOWNLOAD_FILES, DATA, CHANGELOG_FILE, validateChangelog, dataFingerprint, README_FILE, readmeFigures, validateReadme } from './lib.mjs';
+import { ROOT, MERGED, exists, readJson, loadData, validateParties, validateTopics, validatePositions, validateResults, validateScenarios, validateGovernment, validateRecommendations, validateEnglish, validateEvidence, validateDownload, DOWNLOAD_DIR, DOWNLOAD_FILES, DATA, CHANGELOG_FILE, validateChangelog, dataFingerprint, README_FILE, readmeFigures, validateReadme } from './lib.mjs';
 
 const { parties, topics, meta, positions, results, scenarios, recommendations } = loadData();
 
@@ -12,6 +12,7 @@ const errors = [
   ...validatePositions(positions, parties, topics),
   ...validateResults(meta, results, parties),
   ...validateScenarios(meta, scenarios, parties, results),
+  ...validateGovernment(meta, scenarios, parties, results),
   ...validateRecommendations(meta, recommendations, parties, results),
   ...validateEnglish({ parties, meta, results, scenarios, recommendations }),
   ...(() => {

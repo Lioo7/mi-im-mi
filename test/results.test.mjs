@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadData, validateResults, validateScenarios } from '../scripts/lib.mjs';
+import { loadData, validateResults, validateScenarios, validateGovernment, validateEnglish } from '../scripts/lib.mjs';
 
 const { parties, meta, results } = loadData();
 const seatsOf = (id) => {
@@ -216,6 +216,42 @@ test('validateScenarios rejects a fifth scenario, double roles, seatless lists a
   }
   assert.ok(bad({ ...one, sources: [{ ...one.sources[0], denialBy: one.members[0], responseBy: one.members[0] }] }).some((e) => e.includes('at most one')), 'one reply per source');
   assert.deepEqual(validateScenarios({ ...meta, mode: 'polls' }, null, parties, results), [], 'polls mode needs no scenarios');
+});
+
+// The government in office (#57): its data, its validation and its numbers on the real data.
+test('validateGovernment: the live government passes, and double roles, seatless lists, a bad date, a vote not summing to 120, a stray note and a TODO fail', () => {
+  const { scenarios } = loadData();
+  const m = { ...meta, mode: 'results' };
+  const g = scenarios.government;
+  const errs = (gov) => validateGovernment(m, { ...scenarios, government: gov }, parties, results);
+  assert.deepEqual(errs(g), []);
+  assert.ok(errs({ ...g, supporters: [g.members[0]] }).some((e) => e.includes('two roles')));
+  assert.ok(errs({ ...g, abstainers: [...g.abstainers, 'kalkalit'] }).some((e) => e.includes('kalkalit')), 'a list under the threshold');
+  assert.ok(errs({ ...g, swornIn: '2026-11-01' }).some((e) => e.includes('swornIn')), 'before the results');
+  assert.ok(errs({ ...g, swornIn: '10.12.2026' }).some((e) => e.includes('swornIn')));
+  assert.ok(errs({ ...g, vote: { ...g.vote, absent: 2 } }).some((e) => e.includes('must be 120')));
+  assert.ok(errs({ ...g, vote: { ...g.vote, url: 'http://x.y' } }).some((e) => e.includes('https')));
+  assert.ok(errs({ ...g, notes: [{ ...g.notes[0], party: 'likud' }] }).some((e) => e.includes('no role')));
+  assert.ok(errs({ ...g, notes: [{ ...g.notes[0], en: '' }] }).some((e) => e.includes('he and en')));
+  assert.ok(errs({ ...g, sources: [{ ...g.sources[0], url: 'https://TODO' }] }).some((e) => e.includes('TODO')));
+  assert.ok(errs({ ...g, sources: [] }).some((e) => e.includes('no source')));
+  assert.deepEqual(validateGovernment({ ...meta, mode: 'polls' }, scenarios, parties, results), [], 'polls mode ignores it');
+  assert.deepEqual(validateEnglish({ parties: [], meta: {}, results: null, scenarios: { government: { ...g, notes: [{ ...g.notes[0], en: 'בנט' }] } } }).filter((e) => e.includes('government')).length, 1);
+});
+
+test('the 38th government on the real data: by the seats of the lists 63 for, 46 against, 11 abstaining, approved, and six red lines crossed (#64)', async () => {
+  const { contextFor, investiture, redLinesCrossed } = await import('../site/js/compat.js');
+  const { topics, positions, scenarios } = loadData();
+  const ctx = contextFor({ meta: { ...meta, mode: 'results' }, parties, topics, positions, results });
+  const g = scenarios.government;
+  const v = investiture(ctx, g);
+  assert.deepEqual([v.for, v.against, v.abstain, v.approved], [63, 46, 11, true]);
+  // The Knesset's own record differs (58, 50, 11, 1 absent): the site counts lists, not individual MKs.
+  assert.deepEqual([g.vote.for, g.vote.against, g.vote.abstained, g.vote.absent], [58, 50, 11, 1]);
+  assert.deepEqual(redLinesCrossed(ctx, g.members), [
+    { partyId: 'yashar', topicId: 'draft' }, { partyId: 'together', topicId: 'draft' }, { partyId: 'democrats', topicId: 'draft' },
+    { partyId: 'yisrael-beiteinu', topicId: 'draft' }, { partyId: 'utj', topicId: 'draft' }, { partyId: 'democrats', topicId: 'religion' },
+  ]);
 });
 
 test('results mode: הציונות הדתית and זהות are chosen and counted independently; polls mode keeps the link', async () => {

@@ -207,23 +207,73 @@ export function validateScenarios(meta, data, parties, results) {
   if (!isDate(data.asOf)) errors.push('scenarios: asOf must be YYYY-MM-DD');
   const list = data.scenarios ?? [];
   if (!list.length || list.length > 4) errors.push(`scenarios: expected 1–4, got ${list.length}`);
-  const seated = new Set((results?.lists ?? []).filter((/** @type {Rec} */ l) => l.seats > 0).flatMap((/** @type {Rec} */ l) => l.parties));
   const ids = new Set();
   for (const sc of list) {
     const at = `scenario ${sc.id}`;
     if (!sc.id || ids.has(sc.id)) errors.push(`${at}: missing or duplicate id`);
     ids.add(sc.id);
-    const all = [...(sc.members ?? []), ...(sc.supporters ?? []), ...(sc.abstainers ?? [])];
-    if (!sc.members?.length) errors.push(`${at}: no members`);
-    if (new Set(all).size !== all.length) errors.push(`${at}: a party has two roles`);
-    for (const id of all) if (!parties.some((p) => p.id === id) || !seated.has(id)) errors.push(`${at}: ${id} is unknown or has no seats`);
-    if (!sc.sources?.length) errors.push(`${at}: no source`);
-    for (const src of sc.sources ?? []) {
-      if (!src.outlet || !isDate(src.date) || !/^https:\/\/\S+$/.test(src.url ?? '')) errors.push(`${at}: each source needs outlet, YYYY-MM-DD date and an https url`);
-      const replies = REPLY_KINDS.map((k) => `${k}By`).filter((f) => src[f] != null);
-      if (replies.length > 1) errors.push(`${at}: a source carries at most one of ${replies.join(', ')}`);
-      for (const f of replies) if (!all.includes(src[f])) errors.push(`${at}: ${f} must be a party in the scenario (${src[f]})`);
-    }
+    errors.push(...validateComposition(at, sc, parties, results));
+  }
+  return errors;
+}
+
+// What a scenario and the government share (#57): members, disjoint roles, every party known and with seats, and
+// sources with an outlet, a YYYY-MM-DD date and an https url (a party's reply names a party of the composition).
+/** @param {string} at @param {Rec} comp @param {Rec[]} parties @param {Rec | null} results @returns {string[]} */
+export function validateComposition(at, comp, parties, results) {
+  /** @type {string[]} */
+  const errors = [];
+  const seated = new Set((results?.lists ?? []).filter((/** @type {Rec} */ l) => l.seats > 0).flatMap((/** @type {Rec} */ l) => l.parties));
+  const all = [...(comp.members ?? []), ...(comp.supporters ?? []), ...(comp.abstainers ?? [])];
+  if (!comp.members?.length) errors.push(`${at}: no members`);
+  if (new Set(all).size !== all.length) errors.push(`${at}: a party has two roles`);
+  for (const id of all) if (!parties.some((p) => p.id === id) || !seated.has(id)) errors.push(`${at}: ${id} is unknown or has no seats`);
+  if (!comp.sources?.length) errors.push(`${at}: no source`);
+  errors.push(...validateSources(at, comp.sources ?? [], all));
+  return errors;
+}
+
+/** @param {string} at @param {Rec[]} sources @param {string[]} partyIds the parties a reply may come from */
+function validateSources(at, sources, partyIds) {
+  /** @type {string[]} */
+  const errors = [];
+  for (const src of sources) {
+    if (!src.outlet || !isDate(src.date) || !/^https:\/\/\S+$/.test(src.url ?? '')) errors.push(`${at}: each source needs outlet, YYYY-MM-DD date and an https url`);
+    const replies = REPLY_KINDS.map((k) => `${k}By`).filter((f) => src[f] != null);
+    if (replies.length > 1) errors.push(`${at}: a source carries at most one of ${replies.join(', ')}`);
+    for (const f of replies) if (!partyIds.includes(src[f])) errors.push(`${at}: ${f} must be a party in the scenario (${src[f]})`);
+  }
+  return errors;
+}
+
+// The government in office (#57, results mode only), `scenarios.json → government`: the default view of `/`. Its
+// roles as a composition, sworn in after the results, and the Knesset's confidence vote as recorded: for + against +
+// abstained + absent = the house. Each note belongs to a party with a role in it, in both languages, with its own
+// sources. A "TODO" anywhere (a source not yet confirmed) fails, so nothing unconfirmed is deployed.
+/** @param {Rec} meta @param {Rec | null} data @param {Rec[]} parties @param {Rec | null} results @returns {string[]} */
+export function validateGovernment(meta, data, parties, results) {
+  const g = data?.government;
+  if (g == null) return [];
+  if (meta.mode !== 'results') return [];
+  const at = 'government';
+  /** @type {string[]} */
+  const errors = [];
+  if (JSON.stringify(g).includes('TODO')) errors.push(`${at}: contains TODO (confirm the source first)`);
+  if (!Number.isInteger(g.number) || g.number < 1) errors.push(`${at}: number must be a positive integer`);
+  if (!isDate(g.swornIn) || !(g.swornIn > (results?.asOf ?? ''))) errors.push(`${at}: swornIn must be a YYYY-MM-DD date after the results (${results?.asOf})`);
+  errors.push(...validateComposition(at, g, parties, results));
+  const v = g.vote ?? {};
+  const counts = ['for', 'against', 'abstained', 'absent'];
+  if (!counts.every((k) => Number.isInteger(v[k]) && v[k] >= 0)) errors.push(`${at}: vote needs whole numbers ${counts.join(', ')}`);
+  else if (counts.reduce((n, k) => n + v[k], 0) !== (results?.totalSeats ?? 120)) errors.push(`${at}: vote ${counts.join(' + ')} must be ${results?.totalSeats ?? 120}`);
+  if (!isDate(v.date) || !/^https:\/\/\S+$/.test(v.url ?? '')) errors.push(`${at}: vote needs a YYYY-MM-DD date and an https url`);
+  const roles = [...(g.members ?? []), ...(g.supporters ?? []), ...(g.abstainers ?? [])];
+  for (const [i, n] of (g.notes ?? []).entries()) {
+    const nat = `${at} note ${i + 1}`;
+    if (!roles.includes(n.party)) errors.push(`${nat}: ${n.party} has no role in the government`);
+    if (typeof n.he !== 'string' || !n.he.trim() || typeof n.en !== 'string' || !n.en.trim()) errors.push(`${nat}: needs he and en`);
+    if (!n.sources?.length) errors.push(`${nat}: no source`);
+    errors.push(...validateSources(nat, n.sources ?? [], roles));
   }
   return errors;
 }
@@ -349,6 +399,12 @@ export function validateEnglish({ parties, meta, results, scenarios, recommendat
   need('meta', meta, ['resultsStatus']);
   for (const l of results?.lists ?? []) need(`results list ${l.parties.join('+')}`, l, ['splitNote']);
   for (const sc of scenarios?.scenarios ?? []) for (const src of sc.sources ?? []) need(`scenario ${sc.id} source ${src.url}`, src, ['outlet', 'by']);
+  const gov = scenarios?.government;
+  for (const src of gov?.sources ?? []) need(`government source ${src.url}`, src, ['outlet', 'by']);
+  for (const [i, n] of (gov?.notes ?? []).entries()) {
+    if (!text(n.en)) errors.push(`government note ${i + 1}: missing or non-English en`);
+    for (const src of n.sources ?? []) need(`government note ${i + 1} source ${src.url}`, src, ['outlet', 'by']);
+  }
   if (recommendations?.mandate) need('recommendations mandate', recommendations.mandate, ['quote']);
   return errors;
 }
@@ -625,7 +681,7 @@ export function validateDownload(data, files) {
 // only as {party:<id>} / {topic:<id>} tokens. `reviewed` is the fingerprint of the data files when the list was last
 // checked, so any data change fails validate until it gets an entry or an explicit `node scripts/changelog.mjs --ack`.
 export const CHANGELOG_FILE = 'changelog.json';
-export const CHANGE_KINDS = ['results', 'placement', 'name', 'scenario', 'recommendations', 'notes', 'sources', 'redlines'];
+export const CHANGE_KINDS = ['results', 'placement', 'name', 'scenario', 'recommendations', 'notes', 'sources', 'redlines', 'government'];
 const TOKEN = /\{(party|topic):([^}]*)\}/g;
 
 // sha256 of every data file the site shows, except the changelog itself, in name order.
