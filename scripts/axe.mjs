@@ -17,7 +17,8 @@ const MODES = { results: { mode: 'results' }, polls: { mode: 'polls', showSeats:
 const SIZES = [{ tag: '390', width: 390, height: 844, dpr: 2, mobile: true }, { tag: '1280', width: 1280, height: 900, dpr: 1, mobile: false }];
 // A coalition with every role (members, a supporter, abstainers), so the outside-party markup is scanned too.
 const ROLES = 'm=yashar,together,democrats,yisrael-beiteinu&o=joint-list&a=raam,utj';
-const VIEWS = [['home', '#build'], ['build', `#build?${ROLES}`], ['results', `#results?${ROLES}`], ['pair', '#pair?p=likud,yashar'], ['method', '#method']];
+// '' is the landing (#57): bare `/` and `/en/`, the government in results mode, the build view in the others.
+const VIEWS = [['landing', ''], ['home', '#build'], ['build', `#build?${ROLES}`], ['results', `#results?${ROLES}`], ['pair', '#pair?p=likud,yashar'], ['method', '#method']];
 // [name, page, the clicks that open it]. A sheet whose trigger a mode doesn't show (the recommendations outside results
 // mode) is listed as not shown, not failed.
 const SHEETS = [
@@ -28,6 +29,8 @@ const SHEETS = [
   ['recs', `#build?${ROLES}`, ['[data-act="recs"]']],
   ['poll-info', `#build?${ROLES}`, ['[data-act="poll-info"]']],
   ['pair', `#results?${ROLES}`, ['[data-act="pair-sheet"]']],
+  // #57: Beyachad's sheet from the landing, with the government's note (results mode only).
+  ['party-gov-note', '', ['#matrix .party-btn[data-id="together"]']],
 ];
 
 const args = process.argv.slice(2);
@@ -104,7 +107,8 @@ try {
     let scans = 0;
     const notShown = new Set();
     for (const lng of ['he', 'en']) {
-      const withLang = (h) => (lng === 'en' ? `${h}${h.includes('?') ? '&' : '?'}l=en` : h);
+      // The landing has no fragment: its English twin is the /en/ entry page.
+      const withLang = (h) => (h === '' ? (lng === 'en' ? 'en/' : '') : lng === 'en' ? `${h}${h.includes('?') ? '&' : '?'}l=en` : h);
       for (const z of SIZES) {
         for (const [name, hash] of VIEWS) {
           current = `${mode} ${lng} ${z.tag} ${name}`;

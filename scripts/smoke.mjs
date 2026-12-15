@@ -61,9 +61,9 @@ const serve = () => serve_(MODES[MODE]);
 // Options (#37). --mode: which data mode to test (all: the three in parallel); a local run serves site/ with meta.json's mode overridden, so no
 // scratch copies are needed (a remote run tests the deployed mode). --only: a comma-separated list of SECTIONS.
 // --shots: save screenshots (otherwise only a failing first-load legal check saves one).
-const SECTIONS = ['views', 'legal', 'narrow', 'headers', 'files', 'interaction', 'closest', 'cells', 'fragment', 'entry', 'en-views', 'en-interaction',
+const SECTIONS = ['views', 'legal', 'narrow', 'headers', 'files', 'interaction', 'closest', 'cells', 'fragment', 'entry', 'gov', 'en-views', 'en-interaction',
   'pair', 'tasks', 'undo', 'layout', 'party-sheet', 'fit', 'nobreak', 'recs', 'load'];
-const LIGHT_SECTIONS = ['files', 'headers', 'entry', 'views', 'en-views'];
+const LIGHT_SECTIONS = ['files', 'headers', 'entry', 'gov', 'views', 'en-views'];
 const MODES = { results: { mode: 'results' }, polls: { mode: 'polls', showSeats: true }, hidden: { mode: 'polls', showSeats: false } };
 const args = process.argv.slice(2);
 const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
@@ -124,6 +124,12 @@ const SEATS_HIDDEN = !RESULTS && meta.showSeats === false;
 const passedIds = ctx.parties.filter((p) => ctx.passed(p.id)).map((p) => p.id);
 const pr = presets(ctx);
 const coalitionQs = serializeState(ctx, { base: null, ...pr.coalition });
+// The government in office (#57, scenarios.json): results mode only. Bare `/` opens it there, so the build view's own
+// checks load `#build` in results mode (HOME); in polls and hidden modes bare `/` is still the build view and stays bare.
+const GOV_DATA = loadData().scenarios?.government ?? null;
+const GOV = RESULTS ? GOV_DATA : null;
+const govState = (g) => ({ base: null, members: g.members, supporters: g.supporters ?? [], abstainers: g.abstainers ?? [] });
+const HOME = GOV ? '#build' : '';
 // The snapshot's red-line line (#14) as each language should render it, from contexts that carry the positions.
 const posCtx = Object.fromEntries(['he', 'en'].map((l) => [l, contextFor({ meta, parties, topics, positions: loadData().positions, results }, l)]));
 function redLinesText(lng, members) {
@@ -295,7 +301,8 @@ const oppositionQs = serializeState(ctx, { base: null, ...pr.opposition });
 // name, url suffix, expected view after load. The coalition lives in the fragment: `#<view>?m=…`.
 const at = (route, qs) => `#${route}${qs}`;
 const cases = [
-  ['build-empty', '', 'build'],
+  // #57: results mode loads #build (bare `/` is the government's landing, checked in `gov`); polls and hidden stay bare.
+  ['build-empty', HOME, 'build'],
   ['build-coalition', at('build', coalitionQs), 'build'],
   ['build-linked', '#build?m=zehut', 'build'],
   ['results-coalition', at('results', coalitionQs), 'results'],
@@ -1177,7 +1184,7 @@ try {
     }
     log(`  ✓ party sheets: the positions start within the first screen at 390×844 (lowest: ${worstTop[0]}px, ${worstTop[1]})`);
     step('interaction@390');
-    await go(baseUrl);
+    await go(baseUrl + HOME);
     await ready();
     if (RESULTS) {
       // Media scenarios replace the bloc presets: up to 4, named by composition, sorted alphabetically, each with a
@@ -1262,7 +1269,7 @@ try {
       await shoot(z, 'interaction-archive-link-m.png', false);
     }
     // Picker: tap a row to toggle, outside toggle, three-party build screenshot.
-    await go(baseUrl);
+    await go(baseUrl + HOME);
     await ready();
     for (const id of ['likud', 'shas', 'otzma-yehudit']) await evaluate(`document.querySelector('[data-act="toggle"][data-id="${id}"]').click()`);
     await settle(300);
@@ -1402,7 +1409,7 @@ try {
     }
     // Results mode: הציונות הדתית and זהות are chosen independently, each row noting the joint list.
     if (RESULTS) {
-      await go(baseUrl);
+      await go(baseUrl + HOME);
       await ready();
       await evaluate("document.querySelector('[data-act=\"toggle\"][data-id=\"religious-zionism\"]').click()");
       await settle(200);
@@ -1881,19 +1888,204 @@ try {
       ['results with roles', `#results?${roles}&l=en`, 'results'],
       ['no l= in the link', `#results?${roles}`, 'results'],
       ['pair', '#pair?p=likud,yashar', 'pair'],
-      ['no fragment', '', 'build'],
+      // #57: in results mode /en/ with no fragment opens the government too (polls and hidden: the build view).
+      ['no fragment', '', GOV ? 'results' : 'build'],
     ];
     for (const [label, hash, wantView] of entryCases) {
       step(`entry: ${label}`);
       await go(`${baseUrl}en/${hash}`);
       await waitFor(() => evaluate("location.pathname === '/' && document.body.dataset.view !== undefined && document.querySelector('#footer')?.children.length > 0"));
       await settle(200);
-      const exp = parseLocation({ search: '', hash: hash || '#build' }, passedIds);
+      const exp = !hash && GOV ? { state: govState(GOV), pair: [] } : parseLocation({ search: '', hash: hash || '#build' }, passedIds);
       const want = locationFor(ctx, exp.state, wantView, '', 'en', wantView === 'pair' ? exp.pair : []);
       const got = await evaluate("JSON.stringify([location.pathname + location.search, location.hash, document.body.dataset.view, document.documentElement.lang])");
       if (got !== JSON.stringify(['/', want, wantView, 'en'])) errors.push(`[entry] /en/${hash} should land on /${want} (${wantView}, en), got ${got}`);
     }
     log(`  ✓ /en/: English head and preview image, no inline code; ${entryCases.length} redirects keep the view, roles and pair`);
+  }
+
+  // The government in office (#57). Results mode: bare `/` and `/en/` land on its results, `#results?<its roles>`
+  // (&l=en), with no extra history entry. The header, in order: the title, its source, the "build your own" button, the
+  // note, then the coalition label and the seats line. The first screen holds the title, the button and the CEC source
+  // before the first seat number (390×844, 375×667, 360×740, at 100% and 125% text). The seats card: the CEC line before
+  // the count by the lists' seats, the Knesset source before its recorded vote, then the link to #not-computed (it keeps
+  // l=en). The lines show whenever the roles match it exactly (any order), go away when a party is added and come back
+  // with undo. "Build your own" opens an empty builder with its heading focused, and Back returns to the government. The
+  // builder's own button (above the scenarios, outside their disclosure) sets its roles. Only Beyachad's sheet carries
+  // the note. Polls and hidden modes: bare `/` is the build view and stays bare, and nothing of this appears anywhere.
+  if (sec('gov')) {
+    const GOV_SEL = '.gov-head, .gov-vote, .gov-start, .gov-note, [data-act="own"], [data-act="gov-start"]';
+    const landed = () => waitFor(() => evaluate("location.pathname === '/' && document.body.dataset.view !== undefined && document.querySelector('#footer')?.children.length > 0"));
+    const govCount = () => evaluate(`document.querySelectorAll(${JSON.stringify(GOV_SEL)}).length`);
+    if (!GOV) {
+      if (!GOV_DATA) errors.push('[gov] scenarios.json has no government to check the other modes against');
+      const roles = GOV_DATA ? serializeState(ctx, govState(GOV_DATA)) : '';
+      for (const [label, path, wantView, wantHash] of [['bare /', '', 'build', ''], ['/en/', 'en/', 'build', '#build?l=en'], ['its roles', `#results${roles}`, 'results', null], ['method', '#method', 'method', null]]) {
+        step(`gov-${MODE}: ${label}`);
+        await go(baseUrl + path);
+        await landed();
+        await settle(250);
+        const got = await evaluate('JSON.stringify([document.body.dataset.view, location.hash])').then(JSON.parse);
+        if (got[0] !== wantView || (wantHash != null && got[1] !== wantHash)) errors.push(`[${current}] expected ${wantView} ${wantHash ?? ''}, got ${JSON.stringify(got)}`);
+        if (path === '#method') await evaluate(OPEN_GROUPS_JS);
+        const n = await govCount();
+        if (n) errors.push(`[${current}] ${n} government line(s), button(s) or note(s) shown outside results mode`);
+        const body = await evaluate('document.body.innerText');
+        for (const t of [S.method.defaultRule, S.gov.protocol, S.gov.own]) if (body.includes(t)) errors.push(`[${current}] shows "${t}" outside results mode`);
+        if (path === '#results' + roles) {
+          await evaluate("document.querySelector('.party-btn[data-id=\"together\"]')?.click()");
+          await settle(300);
+          if (await evaluate("document.querySelector('#sheet .gov-note') !== null")) errors.push(`[${current}] Beyachad's sheet shows the government note outside results mode`);
+          await evaluate("(() => { const d = document.querySelector('#sheet'); if (d.open) d.close(); return true; })()");
+        }
+      }
+      log(`  ✓ gov (${MODE}): bare / and /en/ stay on the build view; no government line, button or note anywhere`);
+    } else {
+      const g = GOV;
+      const st = govState(g);
+      const want = (l) => locationFor(ctx, st, 'results', '', l);
+      const loc = (x, l) => (l === 'en' ? { ...x, ...x.en } : x);
+      const srcLine = (T, sources, l) => `${T.presets.sourcesLabel(sources.length)} ${sources.map((x) => loc(x, l)).map((x) => `${x.outlet}, ${T.presets.shortDate(x.date)}`).join(' · ')}`;
+      const fill = (text, l) => text.replace(/\{party:([^}]*)\}/g, (_, id) => posCtx[l].byId.get(id).name);
+      const landing = (l) => `${baseUrl}${l === 'en' ? 'en/' : ''}`;
+      for (const l of ['he', 'en']) {
+        const T = l === 'he' ? S : EN;
+        await setSize(SIZES[0]);
+        // The landing writes its URL with replaceState: one Back from it leaves the site (go() loads about:blank first).
+        step(`gov-landing-${l}`);
+        await go(landing(l));
+        await landed();
+        await settle(250);
+        await evaluate('history.back()');
+        await waitFor(() => evaluate("location.protocol === 'about:'"), 3000).catch(() => {});
+        if ((await evaluate('location.protocol')) !== 'about:') errors.push(`[${current}] the landing added a history entry: Back stayed on ${await evaluate('location.href')}`);
+        await go(landing(l));
+        await landed();
+        await settle(250);
+        const got = await evaluate('JSON.stringify([location.pathname + location.search, location.hash, document.body.dataset.view, document.documentElement.lang])').then(JSON.parse);
+        if (JSON.stringify(got) !== JSON.stringify(['/', want(l), 'results', l])) errors.push(`[${current}] ${landing(l).slice(baseUrl.length) || '/'} should land on /${want(l)} (results, ${l}), got ${JSON.stringify(got)}`);
+        // The header's order and text.
+        const head = await evaluate(`(() => { const q = (s) => document.querySelector('#results-coalition ' + s);
+          const els = ['.gov-title', '.gov-head > .gov-src', '[data-act="own"]', '.gov-note', '.coalition-line', '.seats-compact'].map(q);
+          if (els.some((e) => !e)) return { missing: els.map((e, i) => (e ? '' : i)).join('') };
+          const inOrder = els.every((e, i) => !i || (els[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
+          const t = (e) => e.innerText.replace(/\\s+/g, ' ').trim();
+          return { inOrder, texts: els.slice(0, 4).map(t), noteSrc: Boolean(els[3].querySelector('.gov-src a')) }; })()`);
+        // The note ends with its own source (inline, so the header stays short on a small phone).
+        const wantHead = { inOrder: true, texts: [T.gov.title(g.number, T.fmtDate(g.swornIn)), srcLine(T, g.sources, l), T.gov.own, `${fill(g.notes[0][l], l)} ${srcLine(T, g.notes[0].sources, l)}`], noteSrc: true };
+        if (JSON.stringify(head) !== JSON.stringify(wantHead)) errors.push(`[${current}] header: expected ${JSON.stringify(wantHead)}, got ${JSON.stringify(head)}`);
+        // The seats card: the CEC line, the count by the lists' seats, the Knesset source, the recorded vote, the link.
+        const v = investiture(posCtx[l], st);
+        const gv = g.vote;
+        const card = await evaluate(`(() => { const c = document.querySelector('#results .seats-card'); if (!c) return 'no card';
+          const src = c.querySelector('.seat-src'); const ps = [...c.querySelectorAll('.gov-vote > p')]; if (!src || ps.length !== 4) return 'src ' + Boolean(src) + ', lines ' + ps.length;
+          const order = [src, ...ps].every((e, i, a) => !i || (a[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
+          return JSON.stringify([order, ...ps.map((p) => p.innerText.replace(/\\s+/g, ' ').trim()), ps[3].querySelector('a')?.getAttribute('href')]); })()`);
+        const wantCard = JSON.stringify([true, T.gov.computed(v.for, v.against, v.abstain), srcLine(T, g.sources.filter((x) => x.url === gv.url), l),
+          T.gov.actual(T.fmtDate(gv.date), gv.for, gv.against, gv.abstained, gv.absent), `${T.gov.notModeled} ›`, '#not-computed']);
+        if (card !== wantCard) errors.push(`[${current}] seats card: expected ${wantCard}, got ${card}`);
+        if (l === 'en') { const he = await evaluate(HEBREW_OUTSIDE); if (he) errors.push(`[${current}] Hebrew text outside lang="he": ${he}`); }
+        await shoot(SIZES[0], `gov-landing${l === 'en' ? '-en' : ''}.png`);
+        // The link to the method page's "not computed" item keeps the language, and lands on it with the count.
+        await evaluate("document.querySelector('#results .gov-vote a[href=\"#not-computed\"]').click()");
+        await waitFor(() => evaluate("document.body.dataset.view === 'method'"));
+        await settle(250);
+        const nc = await evaluate(`JSON.stringify([location.hash, document.activeElement?.id, document.querySelector('#not-computed')?.closest('details')?.open,
+          document.querySelector('#not-computed')?.innerText.replace(/\\s+/g, ' ').trim(), document.querySelector('#not-computed a')?.href])`);
+        const wantNc = JSON.stringify([`#not-computed${l === 'en' ? '?l=en' : ''}`, 'not-computed', true,
+          `${T.method.notComputed} ${T.gov.defectors(T.fmtDate(gv.date))} (${T.elected.srcLabel}: ${T.gov.protocol}).`, gv.url]);
+        if (nc !== wantNc) errors.push(`[${current}] #not-computed: expected ${wantNc}, got ${nc}`);
+        if (!(await evaluate(`document.querySelector('#calc')?.innerText.includes(${JSON.stringify(T.method.defaultRule)})`))) errors.push(`[${current}] the method page's default-view rule is missing`);
+        // The first screen: the title, the button and the CEC source line (and LEGAL_CHECK: no seat number without it).
+        // English at 375×667 with 125% text is too long for all three (as the task cards' English rule there, #26): the
+        // title and the button must be on screen, and the source still comes before any seat number shown.
+        for (const [w, hgt] of [[390, 844], [375, 667], [360, 740]]) {
+          for (const pct of [100, 125]) {
+            const need = ['#results-coalition .gov-title', '#results-coalition [data-act="own"]',
+              ...(l === 'en' && w === 375 && pct === 125 ? [] : [`#results-coalition .seats-compact a[href="${meta.resultsSourceUrl}"]`])];
+            step(`gov-first-screen-${l}@${w}x${hgt}-${pct}%`);
+            await setSize({ width: w, height: hgt, mobile: true, dpr: 2 });
+            await go(landing(l));
+            await landed();
+            await evaluate(ENLARGE(pct));
+            await settle(250);
+            const fit = await evaluate(`(() => { window.scrollTo(0, 0); const on = (s) => { const e = document.querySelector(s); if (!e) return s + ' missing'; const r = e.getBoundingClientRect();
+              return r.top >= 0 && r.bottom <= innerHeight ? '' : s + ' at ' + Math.round(r.top) + '–' + Math.round(r.bottom); };
+              return ${JSON.stringify(need)}.map(on).filter(Boolean).join(', '); })()`);
+            if (fit) errors.push(`[${current}] not on the first screen (${hgt}px): ${fit}`);
+            const legalBad = await evaluate(LEGAL_CHECK);
+            if (legalBad) errors.push(`[${current}] seat numbers visible without their source line (${legalBad})`);
+            if (await evaluate('document.documentElement.scrollWidth > window.innerWidth + 1')) errors.push(`[${current}] horizontal page overflow`);
+          }
+        }
+        await setSize(SIZES[0]);
+        // "Build your own": an empty builder, its heading focused; Back returns to the government.
+        step(`gov-own-${l}`);
+        await go(landing(l));
+        await landed();
+        await evaluate("document.querySelector('[data-act=\"own\"]').click()");
+        await waitFor(() => evaluate("document.body.dataset.view === 'build'"));
+        await settle(250);
+        const own = await evaluate("JSON.stringify([location.hash, document.querySelectorAll('#builder [aria-checked=\"true\"]').length, document.activeElement?.id])");
+        if (own !== JSON.stringify([`#build${l === 'en' ? '?l=en' : ''}`, 0, 'builder-title'])) errors.push(`[${current}] "build your own" should open an empty builder with its heading focused, got ${own}`);
+        await evaluate('history.back()');
+        await waitFor(() => evaluate("document.body.dataset.view === 'results'"));
+        await settle(250);
+        const back = await evaluate("JSON.stringify([location.hash, document.querySelector('#results-coalition .gov-head') !== null])");
+        if (back !== JSON.stringify([want(l), true])) errors.push(`[${current}] Back from the builder should return to the government, got ${back}`);
+      }
+      // The roles in any order show the lines; adding a party hides them, undo brings them back.
+      step('gov-roles');
+      const shuffled = `#results?a=${g.abstainers.join(',')}&o=${g.supporters.join(',')}&m=${[...g.members].reverse().join(',')}`;
+      await go(baseUrl + shuffled);
+      await landed();
+      await settle(250);
+      if (await evaluate('location.hash') !== want('he') || !(await evaluate("document.querySelector('#results-coalition .gov-head') !== null"))) errors.push(`[${current}] a link with the government's roles in another order should show its lines on /${want('he')}`);
+      await evaluate("document.querySelector('#results [data-act=\"complete\"]').click()");
+      await settle(300);
+      if (await govCount()) errors.push(`[${current}] the government lines should go away when a party is added`);
+      await evaluate("document.querySelector('[data-act=\"undo\"]').click()");
+      await settle(300);
+      if (await evaluate("document.querySelectorAll('#results-coalition .gov-head, #results .gov-vote').length") !== 2) errors.push(`[${current}] undo should bring the government lines back`);
+      // The builder's button: above the scenarios, outside their disclosure, with its source; it sets the roles.
+      step('gov-builder');
+      for (const l of ['he', 'en']) {
+        const T = l === 'he' ? S : EN;
+        await go(`${baseUrl}#build${l === 'en' ? '?l=en' : ''}`);
+        await ready();
+        const b = await evaluate(`(() => { const s = document.querySelector('#presets .gov-start'); const d = document.querySelector('#presets details.start-from'); if (!s || !d) return 'missing';
+          return JSON.stringify([s.querySelector('[data-act="gov-start"]').innerText.trim(), s.querySelector('.scen-src').innerText.replace(/\\s+/g, ' ').trim(),
+            Boolean(s.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING), d.contains(s)]); })()`);
+        const wantB = JSON.stringify([T.gov.startFrom(T.fmtDate(g.swornIn)), srcLine(T, g.sources, l), true, false]);
+        if (b !== wantB) errors.push(`[${current}] builder button (${l}): expected ${wantB}, got ${b}`);
+        await evaluate("document.querySelector('[data-act=\"gov-start\"]').click()");
+        await settle(300);
+        if (await evaluate('location.hash') !== locationFor(ctx, st, 'build', '', l)) errors.push(`[${current}] the builder's government button (${l}) should set its roles, got ${await evaluate('location.hash')}`);
+      }
+      // Beyachad's sheet has the note under its main line; no other party's sheet has it.
+      step('gov-sheets');
+      const noted = new Set(g.notes.map((n) => n.party));
+      const sheetNote = async (pid) => {
+        await settle(250);
+        const r = await evaluate("JSON.stringify([...document.querySelectorAll('#sheet .gov-note')].map((e) => [e.innerText.replace(/\\s+/g, ' ').trim(), e.previousElementSibling?.classList.contains('party-main')]))");
+        const wantR = noted.has(pid) ? JSON.stringify(g.notes.filter((n) => n.party === pid).map((n) => [`${fill(n.he, 'he')} ${srcLine(S, n.sources, 'he')}`, true])) : '[]';
+        if (r !== wantR) errors.push(`[${current}] ${pid}: sheet note expected ${wantR}, got ${r}`);
+        await evaluate("(() => { const d = document.querySelector('#sheet'); if (d.open) d.close(); return true; })()");
+      };
+      await go(baseUrl);
+      await landed();
+      for (const pid of passedIds) {
+        await evaluate(`document.querySelector('.party-btn[data-id="${pid}"]').click()`);
+        await sheetNote(pid);
+      }
+      for (const pid of ctx.parties.filter((x) => !ctx.passed(x.id)).map((x) => x.id)) {
+        await go(`${baseUrl}#build`);
+        await waitFor(() => evaluate(`document.querySelector('details.below [data-id="${pid}"]') !== null`));
+        await evaluate(`document.querySelector('details.below').open = true; document.querySelector('details.below [data-id="${pid}"]').click()`);
+        await sheetNote(pid);
+      }
+      log(`  ✓ gov: / and /en/ land on the 38th government (history unchanged), header order and text, the seats card's two counts with their sources, #not-computed, the first screen at 3 sizes × 100/125%, "build your own" and Back, roles in any order, add and undo, the builder's button, the note on ${noted.size} of ${ctx.parties.length} party sheets`);
+    }
   }
 
   // English (#3): every case again with l=en (old-format links are Hebrew-only). The Hebrew pass covers the logic; this
@@ -2060,7 +2252,7 @@ try {
         const T = lng === 'he' ? S : EN;
         const L = lng === 'en' ? 'l=en' : '';
         step(`pair-${lng}@${w}`);
-        await go(`${baseUrl}${L ? `#build?${L}` : ''}`);
+        await go(`${baseUrl}${L ? `#build?${L}` : HOME}`);
         await ready();
         const entry = await evaluate(`(() => { const a = document.querySelector('#tasks a[href="#pair"]'); if (!a) return 'missing';
           const r = a.closest('.task').getBoundingClientRect(); return r.height >= 44 ? a.innerText.trim() : 'under 44px'; })()`);
@@ -2189,7 +2381,7 @@ try {
       const zt = { tag: `t${w}x${h}`, width: w, height: h, mobile: true, dpr: 2 };
       await setSize(zt);
       step(`tasks-${lng}@${w}x${h}`);
-      await go(`${baseUrl}${lng === 'en' ? '#build?l=en' : ''}`);
+      await go(`${baseUrl}${lng === 'en' ? '#build?l=en' : HOME}`);
       await ready();
       await settle(250);
       const want = [[T.home.build, T.home.buildLine(nTopics)], ...(RESULTS ? [[T.home.closest, T.home.closestLine]] : []), [T.home.pair, T.home.pairLine(nTopics)]];
@@ -2725,7 +2917,10 @@ try {
         // A party's reply prefix stays whole up to its colon ("תגובת יהדות התורה:").
         const replyPrefix = (x) => { const r = sourceReply(x); return r && T.presets.replyBy[r.kind](posCtx[l].byId.get(r.party).name).trim(); };
         // #H2: the header's base tag ("★ ביחד (הבסיס במפה)") stays whole too.
-        const names = [...posCtx[l].parties.map((p) => p.name), ...posCtx[l].parties.map((p) => T.results.baseTag(p.name)), ...scenarios.scenarios.flatMap((sc) => sc.sources.map(loc)).flatMap((x) => [x.outlet, x.by, replyPrefix(x)]).filter(Boolean)];
+        // #57: the government's lines too (its sources' outlets, and a person named in its note, e.g. a list's leader).
+        const govSources = GOV ? [...GOV.sources, ...GOV.notes.flatMap((n) => n.sources)].map(loc) : [];
+        const names = [...posCtx[l].parties.map((p) => p.name), ...posCtx[l].parties.map((p) => T.results.baseTag(p.name)), ...scenarios.scenarios.flatMap((sc) => sc.sources.map(loc)).flatMap((x) => [x.outlet, x.by, replyPrefix(x)]).filter(Boolean),
+          ...govSources.map((x) => x.outlet), ...(GOV ? posCtx[l].parties.map((p) => p.leader) : [])];
         const L = l === 'en' ? '&l=en' : '';
         for (const pct of [100, 125]) {
           step(`nobreak-${l}@${w}-${pct}%`);
@@ -2737,6 +2932,8 @@ try {
             [`#results?b=together&m=likud,yashar,otzma-yehudit${L}`, ['#results-coalition .coalition-line'], "document.querySelector('#results-coalition .coalition-line')?.textContent.includes('★') === true"],
             [`#results?b=religious-zionism&m=likud,religious-zionism,otzma-yehudit,shas,utj${L}`, ['#results-coalition .coalition-line'], "document.querySelector('#results-coalition .coalition-line')?.textContent.includes('★') === true"],
             [`#build${l === 'en' ? '?l=en' : ''}`, ['#presets .scen-src'], "document.querySelector('#presets .scen-src') !== null"],
+            // #57: the government's header and its lines in the seats card.
+            ...(GOV ? [[`${at('results', serializeState(ctx, govState(GOV)))}${L}`, ['#results-coalition .gov-head', '#results .gov-vote'], "document.querySelector('#results .gov-vote') !== null"]] : []),
           ])) {
             await go(`${baseUrl}${url}`);
             await waitFor(() => evaluate(ready));

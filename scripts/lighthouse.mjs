@@ -14,11 +14,13 @@ import { ROOT } from './lib.mjs';
 import { serve, CHROME, npxModules } from './browser.mjs';
 
 const LIGHTHOUSE = 'lighthouse@13.5.0';
-// The link smoke's load section measures: a results page with five members.
+// The link smoke's load section measures: a results page with five members. And bare `/` (#57): in results mode it opens
+// the government in office, so its CLS is checked too (and, against a URL, its score).
 const LINK = '#results?m=likud,yashar,together,democrats,yisrael-beiteinu';
+const LANDING = '';
 const MAX_CLS = 0.1;
 const MIN_SCORE = 0.9;
-const RUNS = [['mobile', []], ['desktop', ['--preset=desktop']]];
+const RUNS = [['mobile', [], LINK], ['desktop', ['--preset=desktop'], LINK], ['landing-mobile', [], LANDING]];
 
 const args = process.argv.slice(2);
 if (args.some((a) => a.startsWith('--')) || args.length > 1) { console.error('✗ usage: node scripts/lighthouse.mjs [baseUrl]'); process.exit(2); }
@@ -33,15 +35,16 @@ const OUT = join(ROOT, 'smoke', 'lighthouse');
 mkdirSync(OUT, { recursive: true });
 const server = base ? null : await serve();
 process.on('exit', () => { try { server?.stop(); } catch { /* ignore */ } });
-const url = `${(base ?? server.url).replace(/\/?$/, '/')}${LINK}`;
+const root = (base ?? server.url).replace(/\/?$/, '/');
+const url = `${root}${LINK}`;
 
 const t0 = Date.now();
 const failures = [];
-for (const [name, extra] of RUNS) {
+for (const [name, extra, link] of RUNS) {
   const file = join(OUT, `${name}.json`);
   const t = Date.now();
   const code = await new Promise((resolve) => {
-    const p = spawn(process.execPath, [CLI, url, '--only-categories=performance', '--output=json', `--output-path=${file}`, '--quiet',
+    const p = spawn(process.execPath, [CLI, `${root}${link}`, '--only-categories=performance', '--output=json', `--output-path=${file}`, '--quiet',
       '--chrome-flags=--headless=new', '--blocked-url-patterns=*goatcounter.com*', ...extra],
     { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, CHROME_PATH: CHROME } });
     let err = '';

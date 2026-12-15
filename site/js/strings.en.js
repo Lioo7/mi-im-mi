@@ -22,6 +22,9 @@ export const NAMES = {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dayMonth = (iso) => { const [, m, d] = iso.split('-').map(Number); return `${d} ${MONTHS[m - 1]}`; };
 
+// The method page's "not computed" item (#57: #not-computed links to it).
+const NOT_COMPUTED = 'Not computed: individual Knesset members moving between positions, absences, and Knesset members voting against their faction\'s position.';
+
 export const S = {
   lang: 'en',
   dir: 'ltr',
@@ -72,6 +75,19 @@ export const S = {
       'The color shows the distance between positions, not what is right.',
     ],
     tapHint: 'Tap any cell or topic to see the source and why it has this color',
+  },
+
+  // The government in office (#57, results mode): shown whenever the roles match it exactly. Dates come formatted.
+  gov: {
+    title: (n, date) => `Israel's ${n}th government, sworn in on ${date}`,
+    own: 'Build your own coalition',
+    startFrom: (date) => `Start from the government sworn in on ${date}`,
+    computed: (f, a, n) => `By the seats of the lists as elected: ${f} for, ${a} against, ${n} abstaining.`,
+    actual: (date, f, a, n, x) => `In the Knesset confidence vote, ${date}: ${f} for, ${a} against, ${n} abstained, ${x} absent.`,
+    notModeled: 'The site counts lists, not individual Knesset members',
+    // The method page's "not computed" item (results mode), with its source after it.
+    defectors: (date) => `In the ${date} vote to form the government, five Knesset members voted against their faction's position`,
+    protocol: 'the Knesset protocol',
   },
 
   presets: {
@@ -525,6 +541,10 @@ export const S = {
     redLineRule: 'A red line is marked only when the party or its leader said explicitly, in their own words and in public, that the topic is a condition for joining a coalition. Not from media reports.',
     redLineTest: 'The wording test: it takes a statement that without X the party will not join or support a government ("we will not be partners in any government that…", "a threshold condition"), or that X is not up for negotiation ("no concession", "we will not give in"). A list of priorities ("at the top of our demands") is not a red line. The test is by wording only, regardless of the bloc.',
     redLinesCrossedRule: 'The status summary has one line on red lines: a member\'s red line is crossed when another member is 2 or more steps away on that topic (the same rule that turns a 2-step gap into a head-on clash). Only stated red lines count, and a topic with no stated position is not counted. When none is crossed, the line says so. It is the same list as in the "what is missing for 61" card. This line checks only the coalition members. Red lines of supporters and abstainers are not checked here. In their card, 🚩 marks a 2-step gap that counts as a head-on clash because of a red line.',
+    // The default view (#57): the government in office, results mode only.
+    defaultRule: 'The main address opens the government in office, as sworn in, with its source. It is a fact, not the site\'s choice. The media scenarios are never the default.',
+    // The rolesRules item that #not-computed links to (the same text, so the page can find it).
+    notComputed: NOT_COMPUTED,
     rolesTitle: 'Roles and the confidence vote',
     rolesRules: (seats, linked) => [
       'Each party has one of four roles: in the coalition, supporter from outside, abstainer, or opposed. Opposed is the default for any party not picked.',
@@ -533,7 +553,7 @@ export const S = {
         'The confidence vote: for = the seats of the coalition members and the supporters. Abstaining = the seats of the abstainers. Against = everyone else, assuming every party not marked votes against. The government wins the confidence vote when there are more votes for than against (a majority of those voting).',
         'Whether the coalition members alone have 61 seats is shown separately.',
         'The "Seats and the confidence vote" card shows how many of the coalition members are needed for a majority. A party is needed for a majority when without it the coalition members no longer have 61, or the confidence vote has no majority (for not greater than against, a tie included). A party that leaves counts as opposed, like any party not picked. An abstainer is checked as if it voted against. When there are supporters or abstainers, the card also shows how many of them are needed. The breakdown by party shows the numbers without each party: the coalition members\' seats when there are no supporters or abstainers, and for vs against when there are (plus the coalition members\' seats when they drop below 61). The parties are listed by role and then in party order, with no ranking. When the government would not win the confidence vote, the breakdown is not shown.',
-        'Not computed: individual Knesset members moving between positions, absences, and Knesset members voting against their faction\'s position.',
+        NOT_COMPUTED,
         `What is missing for a majority of 61: the smallest combinations of parties that are not coalition members (including supporters and abstainers) that bring the coalition members alone to at least 61 seats. A combination counts as "smallest" when removing any one of its parties leaves the coalition below 61. ${linked ? 'Religious Zionism and Zehut, which ran on one list, count as one unit when neither is in the coalition. ' : ''}Order: combinations with the fewest lists first, then by the number of seats added, then by the party order. 6 are shown, and you can show all of them. For each combination we show the number of topics in a head-on clash in the resulting coalition and how many of them are new, and only the red lines that the combination crosses for the first time. Red lines that the current coalition already crosses are shown once above the list. This is information, not a recommendation.`,
       ] : []),
     ],

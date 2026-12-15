@@ -36,6 +36,8 @@ let closestView = { pid: null, fullAll: false, partialOpen: false, partialAll: f
 let toastTimer;
 // Set by closest-apply from the build view: route() focuses the results heading once it has rendered.
 let focusOnArrival = false;
+// Set by the government header's "build your own" button (#57): the builder's heading takes focus once the view shows.
+let focusBuilder = false;
 // The pair view's two pickers, in the order picked (null = empty). Kept when leaving the view; written to the URL on it.
 let pair = [null, null];
 
@@ -186,6 +188,14 @@ function closestRuleHtml(M) {
     </div>`;
 }
 
+// The "not computed" item, the target of the government's seats-card link (#not-computed). With the government in
+// office (results mode), it adds how many MKs voted against their faction in the vote to form it, with its source.
+function notComputedItem(text) {
+  const g = gov();
+  const extra = g ? ` ${esc(S.gov.defectors(fmtDate(g.vote.date)))} <span class="nw">(${esc(S.elected.srcLabel)}: <a href="${esc(g.vote.url)}" rel="noopener" target="_blank">${esc(S.gov.protocol)}</a>).</span>` : '';
+  return `<li id="not-computed" class="anchor" tabindex="-1">${esc(text)}${extra}</li>`;
+}
+
 function renderMethod() {
   const M = S.method;
   const coverage = ctx.parties.map((p) => {
@@ -242,7 +252,8 @@ function renderMethod() {
 
     ${group('calc', G.calc, `
     <h3>${esc(M.rolesTitle)}</h3>
-    <ul>${M.rolesRules(showSeats(), !isResults()).map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+    <ul>${M.rolesRules(showSeats(), !isResults()).map((r) => (r === M.notComputed ? notComputedItem(r) : `<li>${esc(r)}</li>`)).join('')}</ul>
+    ${gov() ? `<p>${esc(M.defaultRule)}</p>` : ''}
     <p>${esc(M.matrixRule)}</p>
     <p>${esc(M.resultsRule(showSeats()))}</p>
     <p>${esc(M.impactRule)}</p>
@@ -428,6 +439,50 @@ function presetOrder() {
   return keys.sort((a, b) => S.presets[a].localeCompare(S.presets[b], S.locale));
 }
 
+// ---------- the government in office (#57, results mode) ----------
+// Its lines show whenever the roles match it exactly (C.sameRoles), however the visitor got there: the landing, a
+// shared link or the builder. Polls and hidden modes never show them.
+const gov = () => (isResults() ? scenarioData?.government ?? null : null);
+const isGov = () => C.sameRoles(state, gov());
+const govState = (g) => ({ base: null, members: g.members, supporters: g.supporters ?? [], abstainers: g.abstainers ?? [] });
+// "מקור: הכנסת, 10.12", the same source line as the scenarios'.
+const govSources = (sources) => `${esc(S.presets.sourcesLabel(sources.length))} ${sources.map((x) => C.localize(x, lang)).map(sourceHtml).join(' · ')}`;
+// A party's note (Beyachad's, in the Knesset record's wording), its source at its end. Names and numbers stay whole.
+function govNote(n) {
+  const names = [...partyNames(), ...ctx.parties.map((p) => p.leader)];
+  return `<p class="note note-soft gov-note">${keepWhole(fillTokens(n[lang] ?? n.he), names)} <span class="gov-src">${govSources(n.sources)}</span></p>`;
+}
+const govNoteFor = (pid) => (gov()?.notes ?? []).filter((n) => n.party === pid).map(govNote).join('');
+
+// The results header's first lines when the roles are the government's: its title with its source, the button that
+// opens an empty builder, and the notes. The coalition label and the seats line follow, as for any coalition.
+function govHeader() {
+  const g = gov();
+  return `<div class="gov-head">
+    <p class="gov-title">${esc(S.gov.title(g.number, fmtDate(g.swornIn)))}</p>
+    <p class="gov-src">${govSources(g.sources)}</p>
+    <p class="gov-own"><button type="button" class="btn btn-small" data-act="own" data-key="gov-own">${esc(S.gov.own)}</button></p>
+    ${(g.notes ?? []).map(govNote).join('')}
+  </div>`;
+}
+
+// The seats card's lines for the government: the count by the lists' seats (after the card's CEC source line), then
+// the Knesset's source and its recorded vote, and the link to the method page's "not computed" item.
+function govVoteHtml() {
+  if (!isResults() || !gov()) return '';
+  const g = gov();
+  const G = S.gov;
+  const v = C.investiture(ctx, state);
+  const gv = g.vote;
+  const src = g.sources.filter((x) => x.url === gv.url);
+  return `<div class="gov-vote">
+    <p class="seat-fig">${keepWhole(G.computed(v.for, v.against, v.abstain))}</p>
+    <p class="gov-src">${govSources(src.length ? src : [{ ...g.sources[0], url: gv.url, date: gv.date }])}</p>
+    <p class="seat-fig">${keepWhole(G.actual(fmtDate(gv.date), gv.for, gv.against, gv.abstained, gv.absent))}</p>
+    <p class="small"><a href="#not-computed">${esc(G.notModeled)} <span aria-hidden="true">›</span></a></p>
+  </div>`;
+}
+
 // Results mode: scenarios raised in the media, named by their composition only, sorted alphabetically by that name.
 function scenarioList() {
   const P = S.presets;
@@ -455,7 +510,12 @@ function renderScenarios() {
     <p class="scen-src">${esc(P.sourcesLabel(sc.sources.length))} ${sc.sources.map((x) => C.localize(x, lang)).map(sourceHtml).join(' · ')}</p>
   </li>`).join('');
   const asOf = P.shortDate(scenarioData.asOf);
-  $('#presets').innerHTML = startFrom(P.scenariosStart(scenarioList().length, asOf), `
+  // The government sworn in (#57): its own button and source, above the scenarios and outside their disclosure.
+  const g = gov();
+  const govStart = g ? `<div class="gov-start">
+    <button type="button" class="preset" data-act="gov-start" data-key="gov-start">${esc(S.gov.startFrom(fmtDate(g.swornIn)))}</button>
+    <p class="scen-src">${govSources(g.sources)}</p></div>` : '';
+  $('#presets').innerHTML = govStart + startFrom(P.scenariosStart(scenarioList().length, asOf), `
     <ul class="scenario-list" aria-label="${esc(P.scenariosTitle(asOf))}">${items}</ul>
     <p class="muted small">${esc(P.scenariosNote)}</p>`);
 }
@@ -757,7 +817,7 @@ function seatsCard() {
   const rows = C.dependence(ctx, state);
   const roles = C.coalitionGroups(state).outside.length > 0;
   const src = isResults() ? seatSourceLine() : pollLegalLine();
-  const head = `<h3>${esc(K.title)}</h3>${src}`;
+  const head = `<h3>${esc(K.title)}</h3>${src}${isGov() ? govVoteHtml() : ''}`;
   if (!rows.length) return `<section class="card seats-card">${head}<p class="dep-summary">${esc(K.noMajority)}</p></section>`;
   const c = C.neededCount(rows);
   const summary = [K.members(c.members.needed, c.members.total), ...(roles ? [K.outside(c.outside.needed, c.outside.total)] : [])];
@@ -1006,7 +1066,7 @@ function renderResults() {
   const el = $('#results');
   const chosen = C.selected(state);
   $('#results-undo').innerHTML = undo ? undoLine() : '';
-  $('#results-coalition').innerHTML = chosen.length ? coalitionHeader() + seatsCompact() : '';
+  $('#results-coalition').innerHTML = chosen.length ? (isGov() ? govHeader() : '') + coalitionHeader() + seatsCompact() : '';
   $('#results-bar').innerHTML = `
     <a class="back" href="#build">${esc(S.nav.back)}</a>
     ${chosen.length >= 2 ? `<button type="button" class="btn btn-small" data-act="share" data-key="share">${esc(S.share.button)}</button>` : ''}`;
@@ -1409,7 +1469,7 @@ function partyNotes(p) {
     // One main line: the seats (or the threshold) and the recommendation, each with its short source (#H3).
     const main = `<p class="party-main seat-fig"><span class="nw">${esc(passed ? E.partySeats(ctx.seatsOf(p.id), l.parties.length > 1) : E.partyBelow)}</span>${srcShort()}${recsPartyLine(p.id)}</p>`;
     const votes = passed ? E.partyVotes(l.pct.toFixed(2), fmtNum(l.votes), l.parties.length > 1) : E.partyBelowVotes(l.pct.toFixed(2), electionResults.threshold);
-    return main + officialLine(p, votes) + notes.map((n) => `<p class="note note-soft">${bidi(n)}</p>`).join('');
+    return main + govNoteFor(p.id) + officialLine(p, votes) + notes.map((n) => `<p class="note note-soft">${bidi(n)}</p>`).join('');
   }
   const seatNote = p.seatNote && showSeats();
   if (seatNote) notes.push(p.seatNote);
@@ -1527,6 +1587,8 @@ function route(initial = false) {
   let v = loc.route;
   const anchor = C.METHOD_ANCHORS.includes(v) ? v : null;
   if (anchor) v = 'method';
+  // The landing (#57): in results mode, `/` (and `/en/`) opens the government in office, a fact and not a choice.
+  if (initial && gov() && C.isLanding(loc)) { applyState(govState(gov())); v = 'results'; }
   if (!VIEWS.includes(v)) v = initial && C.selected(state).length ? 'results' : 'build';
   const changed = v !== view;
   const from = view;
@@ -1546,6 +1608,13 @@ function route(initial = false) {
   if (view === 'build' && from === 'pair' && !initial) $('[data-key="home-pair"]')?.focus({ preventScroll: true });
   // Arriving from a closest-coalitions row (#29): the results' first heading, as after any change made there.
   if (view === 'results' && focusOnArrival) { focusOnArrival = false; focusResultsHeading(); }
+  // From the government header's "build your own" (#57): the empty builder, its heading focused.
+  if (view === 'build' && focusBuilder) {
+    focusBuilder = false;
+    const h = $('#builder-title');
+    h.scrollIntoView({ block: 'start' });
+    h.focus({ preventScroll: true });
+  }
 }
 
 function render() {
@@ -1582,6 +1651,18 @@ function onClick(e) {
       setState({ base: null, ...p });
       break;
     }
+    case 'gov-start':
+      lastPreset = null;
+      setState(govState(gov()));
+      break;
+    case 'own':
+      // An empty builder (#57). The government's entry stays in history, so Back returns to it.
+      lastPreset = null;
+      undo = null;
+      applyState({ base: null, members: [], supporters: [], abstainers: [] });
+      focusBuilder = true;
+      location.hash = 'build';
+      break;
     case 'scenario': {
       const sc = scenarioData.scenarios.find((x) => x.id === id);
       lastPreset = null;
