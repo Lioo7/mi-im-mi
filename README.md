@@ -8,14 +8,17 @@
 
 **מאז 1.11: לפי תוצאות הבחירות.** מספרי המנדטים הם התוצאות הרשמיות של ועדת הבחירות המרכזית, שהוגשו לנשיא ב-4.11.2026. לכל מפלגה אפשר לסמן תפקיד (בקואליציה, תומכת מבחוץ או נמנעת, ומי שלא נבחרה מתנגדת), ולראות אם הממשלה הייתה זוכה באמון ומה חסר לחברות הקואליציה כדי להגיע ל-61. במקום התרחישים לפי גושים יש ארבעה תרחישים שעלו בתקשורת, כל אחד עם מקור ותאריך, וכשמפלגה בתרחיש הכחישה את הדיווח, גם ההכחשה ומקורה. העמדות עצמן מתועדות לפי ערב הבחירות.
 
+**הממשלה ה-38.** הכתובת הראשית פותחת את הממשלה שהושבעה ב-10.12.2026, כפי שהושבעה ועם המקור שלה (פרוטוקול הכנסת): החברות, התומכת מבחוץ והנמנעת, איפה העמדות שלהן מתנגשות, ותוצאת הצבעת האמון כפי שנרשמה, לצד החישוב לפי המנדטים של הרשימות. זו עובדה, לא בחירה של האתר, והתרחישים שעלו בתקשורת אינם ברירת מחדל. הכפתור "בנו קואליציה משלכם" פותח בנייה ריקה.
+
 🔗 **האתר:** https://mi-im-mi-2026.netlify.app · **באנגלית:** [mi-im-mi-2026.netlify.app/en/](https://mi-im-mi-2026.netlify.app/en/)
 
 > לא המלצת הצבעה. האתר עצמאי ואין לי קשר לאף מפלגה.
 
 <p align="center">
+  <img src="docs/screenshots/landing.png" width="300" alt="הכתובת הראשית: הממשלה ה-38 כפי שהושבעה, עם המקור">
   <img src="docs/media/demo.gif" width="300" alt="הדגמה: כרטיס בעמוד הבית, בחירת מפלגות ותפקידים, תמונת המצב, תא עם מקור, השוואה בין שתי מפלגות והמלצות הסיעות לנשיא">
-  <br><sub>הדגמה: מכרטיס בעמוד הבית בוחרים מפלגות ותפקיד לכל אחת, רואים את תמונת המצב, פותחים תא עם מקור, משווים בין שתי מפלגות ופותחים את המלצות הסיעות לנשיא.</sub>
-  <br><sub>Demo: from a home card, pick parties and a role for each, see the summary, open a cell with its source, compare two parties, and open the parties' recommendations to the President.</sub>
+  <br><sub>הכתובת הראשית: הממשלה ה-38 כפי שהושבעה, עם המקור. הדגמה: מכרטיס בעמוד הבית בוחרים מפלגות ותפקיד לכל אחת, רואים את תמונת המצב, פותחים תא עם מקור, משווים בין שתי מפלגות ופותחים את המלצות הסיעות לנשיא.</sub>
+  <br><sub>The main address: the 38th government as sworn in, with its source. Demo: from a home card, pick parties and a role for each, see the summary, open a cell with its source, compare two parties, and open the parties' recommendations to the President.</sub>
 </p>
 
 <table>
@@ -198,6 +201,8 @@ axe ו-Lighthouse רצים דרך `npx` בגרסאות נעולות (ההורד�
 
 **Since 1 November it runs on the results:** seats from the Central Elections Committee's official results, submitted to the President on 4 November 2026. Four scenarios raised in the media (each with its source and date, and a party's denial with its source when there is one, named by composition only) replace the bloc presets. Positions are as documented on election eve.
 
+**The 38th government.** The main address opens the government sworn in on 10 December 2026, as sworn in and with its source (the Knesset protocol): its members, the party supporting it from outside and the one abstaining, where their positions clash, and the confidence vote as recorded, beside the count by the lists' seats. It is a fact, not the site's choice, and the media scenarios are never the default. The "Build your own coalition" button opens an empty builder.
+
 **Also on the site.**
 - **Roles and the confidence vote:** clashes are checked between members only, and supporters' and abstainers' gaps are shown apart. For = members and supporters, against = everyone else except abstainers, and the government wins when for > against. The "Seats and the confidence vote" card shows how many members the majority depends on. The details are on the [About page](https://mi-im-mi-2026.netlify.app/#method).
 - **What's missing for 61:** the smallest sets of extra parties that would give the members alone 61 seats, fewest parties first, each with its new head-on clashes and newly crossed red lines. Information, not a recommendation.
@@ -210,6 +215,11 @@ axe ו-Lighthouse רצים דרך `npx` בגרסאות נעולות (ההורד�
 - **Mathematical voting power:** on the About page, the Banzhaf and Shapley-Shubik indices for each faction, from seats alone, ignoring positions, red lines and who will actually sit together.
 
 🔗 https://mi-im-mi-2026.netlify.app · in English: [mi-im-mi-2026.netlify.app/en/](https://mi-im-mi-2026.netlify.app/en/)
+
+<p align="center">
+  <img src="docs/screenshots/landing.png" width="300" alt="The main address: the 38th government as sworn in, with its source">
+  <br><sub>The main address: the 38th government as sworn in, with its source</sub>
+</p>
 
 <table>
   <tr><td align="center" width="33%"><img src="docs/screenshots/home.png" width="100%" alt="Home: three things you can do here"><br><sub>Home: three things you can do here</sub></td><td align="center" width="33%"><img src="docs/screenshots/build.png" width="100%" alt="Pick parties and a role for each: member, supporter or abstainer"><br><sub>Pick parties and a role for each: member, supporter or abstainer</sub></td><td align="center" width="33%"><img src="docs/screenshots/results.png" width="100%" alt="Summary between the coalition members, and the parties outside it"><br><sub>Summary between the coalition members, and the parties outside it</sub></td></tr>

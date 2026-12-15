@@ -48,6 +48,8 @@ const gapCell = (() => {
 if (!gapCell) { console.error('✗ no gap cell with a quote in this coalition'); process.exit(2); }
 
 const SHOTS = {
+  // #57: bare / in results mode, the government sworn in.
+  landing: { url: '', size: PHONE, alt: 'the landing: the government sworn in' },
   home: { url: '#build', size: PHONE, alt: 'task cards' },
   build: { url: `#build${qs}`, size: PHONE, top: '#builder .plist', alt: 'roles' },
   results: { url: `#results${qs}`, size: PHONE, alt: 'results with outside parties' },

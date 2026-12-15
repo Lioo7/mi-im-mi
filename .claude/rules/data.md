@@ -46,7 +46,7 @@ paths:
 - **Roles:** member / supporter (`o=`) / abstainer (`a=`); unselected = opponent. Clash analysis is members only; supporters' and abstainers' gaps have their own card. Investiture: for = members + supporters, against = all others except abstainers, approved when for > against. Old `o=` links mean supporters.
 
 ## Ordering (#52)
-- A list may be sorted by an outcome (red lines crossed, clashes, friction points) only when the sort is mechanical, the same rule for every party, and its full rule is stated on the method page in both languages. The wording stays plain and readable ("הקואליציות הקרובות לעמדות של X" is fine). Still no "best", no recommendation, no default coalition. Filtering by outcome (hiding coalitions) is not covered and needs its own decision. Entry points such as the home task cards carry no ranking word at all.
+- A list may be sorted by an outcome (red lines crossed, clashes, friction points) only when the sort is mechanical, the same rule for every party, and its full rule is stated on the method page in both languages. The wording stays plain and readable ("הקואליציות הקרובות לעמדות של X" is fine). Still no "best", no recommendation, and no default coalition other than the government in office: the default view (`/` in results mode) is that government, as sworn in, with its source, a fact and not a choice. Scenarios are never the default. Filtering by outcome (hiding coalitions) is not covered and needs its own decision. Entry points such as the home task cards carry no ranking word at all.
 
 ## Scenarios (results mode, `scenarios.json`; to add one, the user runs `/add-scenario`)
 - At most 4, replacing the bloc presets. Named by composition only (generated from the roles, never hand-labeled), sorted alphabetically.
@@ -54,3 +54,10 @@ paths:
 - Source line, one format: "מקור: <outlet>, <d.m>" or "מקורות: <a> · <b>" (main report first); a person's statement reads "<person> ב<outlet>, <d.m>" (`by`, with "ב-" before a Latin outlet: "ב-ynet"); outlet names in Hebrew where that is the common name (ג׳רוזלם פוסט); the link sits on the outlet name.
 - A party's own reply to the report is a source with one of `denialBy` / `refusalBy` / `responseBy` (a party of the scenario), rendered "הכחשת / דחיית / תגובת <party>: <outlet>, <d.m>" ("Denial / Rejection / Response by <party>:").
 - Notes are not rendered; verbatim objections from a scenario's own source go in decisions.md. Log each scenario in `docs/research/decisions.md`.
+
+## Government (results mode, `scenarios.json → government`, #57)
+- The government in office, as sworn in: `number`, `swornIn` (a date after `results.asOf`), the roles (`members`, `supporters`, `abstainers`, by list, the same rules as a scenario's composition), `sources` (the Knesset protocol), `vote` (`for`, `against`, `abstained`, `absent`, summing to 120, with its `date` and `url`, as recorded, never computed) and `notes` (each on a party that holds a role, `he` and `en`, with its sources).
+- `validateGovernment` (`scripts/lib.mjs`) checks all of it and rejects any "TODO". `validateEnglish` covers its sources and notes.
+- Results mode only: bare `/` and `/en/` open it in the results view (`isLanding`). Its header, the computed-vs-recorded lines in the seats card and the note on the party's sheet show only while the roles are exactly the government's (`sameRoles`). Polls and hidden modes ignore it, and `#build` stays home.
+- The site counts lists, not individual MKs: the computed investiture (by the lists' seats) and the recorded vote can differ, and the method page says by how many MKs (`#not-computed`).
+- A new government replaces the key, with its source, a `decisions.md` entry and a changelog entry of kind `government`.
