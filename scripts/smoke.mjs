@@ -1951,17 +1951,16 @@ try {
       for (const l of ['he', 'en']) {
         const T = l === 'he' ? S : EN;
         await setSize(SIZES[0]);
-        // The landing writes its URL with replaceState: one Back from it leaves the site (go() loads about:blank first).
+        // The landing writes its URL with replaceState (and /en/ redirects with location.replace): the entry before it is
+        // still the about:blank go() loads first, so one Back leaves the site. Read from the browser's own history, since
+        // a Back run inside the page destroys the context the call waits on.
         step(`gov-landing-${l}`);
         await go(landing(l));
         await landed();
         await settle(250);
-        await evaluate('history.back()');
-        await waitFor(() => evaluate("location.protocol === 'about:'"), 3000).catch(() => {});
-        if ((await evaluate('location.protocol')) !== 'about:') errors.push(`[${current}] the landing added a history entry: Back stayed on ${await evaluate('location.href')}`);
-        await go(landing(l));
-        await landed();
-        await settle(250);
+        const nav = await c.send('Page.getNavigationHistory');
+        const before = nav.entries[nav.currentIndex - 1]?.url;
+        if (before !== 'about:blank') errors.push(`[${current}] the landing added a history entry: before ${nav.entries[nav.currentIndex].url} comes ${before ?? 'nothing'}, not about:blank`);
         const got = await evaluate('JSON.stringify([location.pathname + location.search, location.hash, document.body.dataset.view, document.documentElement.lang])').then(JSON.parse);
         if (JSON.stringify(got) !== JSON.stringify(['/', want(l), 'results', l])) errors.push(`[${current}] ${landing(l).slice(baseUrl.length) || '/'} should land on /${want(l)} (results, ${l}), got ${JSON.stringify(got)}`);
         // The header's order and text.
@@ -1992,7 +1991,8 @@ try {
         await settle(250);
         const nc = await evaluate(`JSON.stringify([location.hash, document.activeElement?.id, document.querySelector('#not-computed')?.closest('details')?.open,
           document.querySelector('#not-computed')?.innerText.replace(/\\s+/g, ' ').trim(), document.querySelector('#not-computed a')?.href])`);
-        const wantNc = JSON.stringify([`#not-computed${l === 'en' ? '?l=en' : ''}`, 'not-computed', true,
+        // Like every in-app link, it keeps the coalition in the fragment (writeUrl), and the language.
+        const wantNc = JSON.stringify([locationFor(ctx, st, 'not-computed', '', l), 'not-computed', true,
           `${T.method.notComputed} ${T.gov.defectors(T.fmtDate(gv.date))} (${T.elected.srcLabel}: ${T.gov.protocol}).`, gv.url]);
         if (nc !== wantNc) errors.push(`[${current}] #not-computed: expected ${wantNc}, got ${nc}`);
         if (!(await evaluate(`document.querySelector('#calc')?.innerText.includes(${JSON.stringify(T.method.defaultRule)})`))) errors.push(`[${current}] the method page's default-view rule is missing`);
@@ -2041,12 +2041,19 @@ try {
       await landed();
       await settle(250);
       if (await evaluate('location.hash') !== want('he') || !(await evaluate("document.querySelector('#results-coalition .gov-head') !== null"))) errors.push(`[${current}] a link with the government's roles in another order should show its lines on /${want('he')}`);
+      // The results view's lines: the header (title, source, button, note) and the seats card's two counts. The builder's
+      // own button stays in the (hidden) build view whatever the roles, so it is not counted here.
+      const GOV_LINES = "document.querySelectorAll('#results-coalition .gov-head, #results-coalition [data-act=\"own\"], #results-coalition .gov-note, #results .gov-vote').length";
+      const linesBefore = await evaluate(GOV_LINES);
+      if (linesBefore !== 4) errors.push(`[${current}] expected the header, its button, its note and the seats card's lines (4), got ${linesBefore}`);
       await evaluate("document.querySelector('#results [data-act=\"complete\"]').click()");
       await settle(300);
-      if (await govCount()) errors.push(`[${current}] the government lines should go away when a party is added`);
+      const linesAdded = await evaluate(GOV_LINES);
+      const addedM = (stateParams(await evaluate('location.hash')).get('m') ?? '').split(',');
+      if (linesAdded || addedM.length <= g.members.length || !g.members.every((id) => addedM.includes(id))) errors.push(`[${current}] the government lines should go away when a party is added (${linesAdded} left, ${await evaluate('location.hash')})`);
       await evaluate("document.querySelector('[data-act=\"undo\"]').click()");
       await settle(300);
-      if (await evaluate("document.querySelectorAll('#results-coalition .gov-head, #results .gov-vote').length") !== 2) errors.push(`[${current}] undo should bring the government lines back`);
+      if (await evaluate(GOV_LINES) !== linesBefore) errors.push(`[${current}] undo should bring the government lines back`);
       // The builder's button: above the scenarios, outside their disclosure, with its source; it sets the roles.
       step('gov-builder');
       for (const l of ['he', 'en']) {
@@ -2067,15 +2074,25 @@ try {
       const noted = new Set(g.notes.map((n) => n.party));
       const sheetNote = async (pid) => {
         await settle(250);
+        // The click opened this party's own sheet (a closed sheet keeps the last party's content).
+        const opened = await evaluate("JSON.stringify([document.querySelector('#sheet').open, document.querySelector('#sheet h2')?.innerText.trim() ?? null])");
+        const wantName = posCtx.he.byId.get(pid).name;
+        if (!JSON.parse(opened)[0] || !String(JSON.parse(opened)[1]).includes(wantName)) {
+          errors.push(`[${current}] ${pid}: its sheet did not open (got ${opened})`);
+          await evaluate("(() => { const d = document.querySelector('#sheet'); if (d.open) d.close(); return true; })()");
+          return;
+        }
         const r = await evaluate("JSON.stringify([...document.querySelectorAll('#sheet .gov-note')].map((e) => [e.innerText.replace(/\\s+/g, ' ').trim(), e.previousElementSibling?.classList.contains('party-main')]))");
         const wantR = noted.has(pid) ? JSON.stringify(g.notes.filter((n) => n.party === pid).map((n) => [`${fill(n.he, 'he')} ${srcLine(S, n.sources, 'he')}`, true])) : '[]';
         if (r !== wantR) errors.push(`[${current}] ${pid}: sheet note expected ${wantR}, got ${r}`);
         await evaluate("(() => { const d = document.querySelector('#sheet'); if (d.open) d.close(); return true; })()");
       };
-      await go(baseUrl);
+      // The matrix has a row (and a sheet button) for each member only: open every passed list from a results view where
+      // all of them are members. The note follows the party, not the roles shown.
+      await go(`${baseUrl}#results?m=${passedIds.join(',')}`);
       await landed();
       for (const pid of passedIds) {
-        await evaluate(`document.querySelector('.party-btn[data-id="${pid}"]').click()`);
+        await evaluate(`document.querySelector('#matrix .party-btn[data-id="${pid}"]')?.click()`);
         await sheetNote(pid);
       }
       for (const pid of ctx.parties.filter((x) => !ctx.passed(x.id)).map((x) => x.id)) {
