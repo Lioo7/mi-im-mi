@@ -88,6 +88,8 @@ export const S = {
     // The method page's "not computed" item (results mode), with its source after it.
     defectors: (date) => `In the ${date} vote to form the government, five Knesset members voted against their faction's position`,
     protocol: 'the Knesset protocol',
+    bySeats: 'By seats:',
+    won: (date, f, a, n) => `The government won the confidence vote on ${date}: ${f} for, ${a} against, ${n} abstained`,
   },
 
   presets: {
@@ -166,15 +168,16 @@ export const S = {
     card: {
       title: 'Seats and the confidence vote',
       members: (k, n) => {
-        if (n === 1) return k ? 'The only coalition member is needed for a majority' : 'No member on its own is needed for a majority';
-        if (k === 0) return 'No member on its own is needed for a majority';
-        if (k === n) return n === 2 ? 'Both members are needed for a majority' : `All ${n} members are needed for a majority`;
-        return `${k} of the ${n} members ${k === 1 ? 'is' : 'are'} needed for a majority`;
+        if (k === 0) return 'No member is essential: the majority holds without any one of them';
+        if (n === 1) return 'The only coalition member is essential: without it there is no majority';
+        if (k === n) return n === 2 ? 'Both members are essential: without either one there is no majority' : `All ${n} members are essential: without any one of them there is no majority`;
+        return k === 1 ? `1 of the ${n} members is essential: without it there is no majority` : `${k} of the ${n} members are essential: without any one of them there is no majority`;
       },
       outside: (k, n) => {
-        if (k === 0) return 'Outside the coalition: none is needed for a majority';
-        if (n === 1) return 'Outside the coalition: the only party is needed for a majority';
-        return `Outside the coalition: ${k} of ${n} ${k === 1 ? 'is' : 'are'} needed for a majority`;
+        if (k === 0) return 'Outside the coalition: no party is essential, the majority holds without any one of them';
+        if (n === 1) return 'Outside the coalition: the only party is essential, without it there is no majority';
+        if (k === n) return n === 2 ? 'Outside the coalition: both parties are essential, without either one there is no majority' : `Outside the coalition: all ${n} parties are essential, without any one of them there is no majority`;
+        return k === 1 ? `Outside the coalition: 1 of the ${n} parties is essential, without it there is no majority` : `Outside the coalition: ${k} of the ${n} parties are essential, without any one of them there is no majority`;
       },
       noMajority: 'This coalition has no majority, so there is no breakdown by party',
       details: 'Breakdown by party',
@@ -351,8 +354,8 @@ export const S = {
     seats: (added, total) => `+${seatsN(added)} (${total} in total)`,
     clashes: (n, fresh) => (n === 0 ? 'No topic in a head-on clash'
       : `${topicsN(n)} in a head-on clash (${fresh === 0 ? 'none new' : `${fresh} new`})`),
-    newRedLines: (n, list) => `${n === 1 ? '1 new red line' : `${n} new red lines`}: ${list}`,
-    noNewRedLines: 'No new red lines',
+    newRedLines: (n, list) => `${n === 1 ? '1 additional red line' : `${n} additional red lines`}: ${list}`,
+    noNewRedLines: 'No additional red lines',
     nowRole: { supporter: '(currently a supporter)', abstainer: '(currently an abstainer)' },
     verb: 'Add',
     showAll: (n) => `Show all ${n}`,
@@ -488,7 +491,7 @@ export const S = {
       includedTitle: 'What is included',
       included: [
         'Only parties that passed the threshold.',
-        'Only coalitions where every partner is needed for the 61-seat majority.',
+        'Only coalitions that lose the 61-seat majority without any one of their partners.',
         'Supporters and abstainers are not counted.',
         'A coalition with a partner that has no position on 3 or more topics is shown separately, because the comparison with it is partial.',
       ],
@@ -552,7 +555,7 @@ export const S = {
       ...(seats ? [
         'The confidence vote: for = the seats of the coalition members and the supporters. Abstaining = the seats of the abstainers. Against = everyone else, assuming every party not marked votes against. The government wins the confidence vote when there are more votes for than against (a majority of those voting).',
         'Whether the coalition members alone have 61 seats is shown separately.',
-        'The "Seats and the confidence vote" card shows how many of the coalition members are needed for a majority. A party is needed for a majority when without it the coalition members no longer have 61, or the confidence vote has no majority (for not greater than against, a tie included). A party that leaves counts as opposed, like any party not picked. An abstainer is checked as if it voted against. When there are supporters or abstainers, the card also shows how many of them are needed. The breakdown by party shows the numbers without each party: the coalition members\' seats when there are no supporters or abstainers, and for vs against when there are (plus the coalition members\' seats when they drop below 61). The parties are listed by role and then in party order, with no ranking. When the government would not win the confidence vote, the breakdown is not shown.',
+        'The "Seats and the confidence vote" card shows how many of the coalition members are essential for a majority. The count does not mean those parties are enough for a majority: each is checked on its own, and without any one of them there is no majority. A party is essential for a majority when without it the coalition members no longer have 61, or the confidence vote has no majority (for not greater than against, a tie included). A party that leaves counts as opposed, like any party not picked. An abstainer is checked as if it voted against. When there are supporters or abstainers, the card also shows how many of them are essential. The breakdown by party shows the numbers without each party: the coalition members\' seats when there are no supporters or abstainers, and for vs against when there are (plus the coalition members\' seats when they drop below 61). The parties are listed by role and then in party order, with no ranking. When the government would not win the confidence vote, the breakdown is not shown.',
         NOT_COMPUTED,
         `What is missing for a majority of 61: the smallest combinations of parties that are not coalition members (including supporters and abstainers) that bring the coalition members alone to at least 61 seats. A combination counts as "smallest" when removing any one of its parties leaves the coalition below 61. ${linked ? 'Religious Zionism and Zehut, which ran on one list, count as one unit when neither is in the coalition. ' : ''}Order: combinations with the fewest lists first, then by the number of seats added, then by the party order. 6 are shown, and you can show all of them. For each combination we show the number of topics in a head-on clash in the resulting coalition and how many of them are new, and only the red lines that the combination crosses for the first time. Red lines that the current coalition already crosses are shown once above the list. This is information, not a recommendation.`,
       ] : []),

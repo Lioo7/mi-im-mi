@@ -196,13 +196,15 @@ test('seats wording (#H1): the margin, the compact line, the members alone, in b
 test('seats card (#H1): the summary and the rows, numbers only, an abstainer as voting against, in both languages', () => {
   const K = S.seats.card;
   const E = EN.seats.card;
+  // Each line says what happens without one party, so "2 of 4" never reads as "2 suffice".
   assert.deepEqual([K.members(4, 4), K.members(2, 2), K.members(2, 4), K.members(1, 4), K.members(0, 4), K.members(1, 1)],
-    ['כל 4 החברות נחוצות לרוב', 'שתי החברות נחוצות לרוב', '2 מתוך 4 חברות נחוצות לרוב', 'חברה אחת מתוך 4 נחוצה לרוב', 'אין חברה שבלעדיה אין רוב', 'החברה היחידה בקואליציה נחוצה לרוב']);
-  assert.deepEqual([E.members(4, 4), E.members(2, 2), E.members(2, 4), E.members(1, 4), E.members(0, 4)],
-    ['All 4 members are needed for a majority', 'Both members are needed for a majority', '2 of the 4 members are needed for a majority', '1 of the 4 members is needed for a majority', 'No member on its own is needed for a majority']);
-  assert.deepEqual([K.outside(1, 3), K.outside(2, 3), K.outside(0, 3), K.outside(1, 1)],
-    ['מחוץ לקואליציה: אחת מתוך 3 נחוצה לרוב', 'מחוץ לקואליציה: 2 מתוך 3 נחוצות לרוב', 'מחוץ לקואליציה: אף אחת לא נחוצה לרוב', 'מחוץ לקואליציה: המפלגה היחידה נחוצה לרוב']);
-  assert.deepEqual([E.outside(1, 3), E.outside(0, 3)], ['Outside the coalition: 1 of 3 is needed for a majority', 'Outside the coalition: none is needed for a majority']);
+    ['כל 4 החברות הכרחיות: בלי כל אחת מהן אין רוב', 'שתי החברות הכרחיות: בלי כל אחת מהן אין רוב', '2 מתוך 4 החברות הכרחיות: בלי כל אחת מהן אין רוב', 'חברה אחת מתוך 4 הכרחית: בלעדיה אין רוב', 'אף חברה אינה הכרחית: הרוב נשאר גם בלי כל אחת מהן', 'החברה היחידה בקואליציה הכרחית: בלעדיה אין רוב']);
+  assert.deepEqual([E.members(4, 4), E.members(2, 2), E.members(2, 4), E.members(1, 4), E.members(0, 4), E.members(1, 1)],
+    ['All 4 members are essential: without any one of them there is no majority', 'Both members are essential: without either one there is no majority', '2 of the 4 members are essential: without any one of them there is no majority', '1 of the 4 members is essential: without it there is no majority', 'No member is essential: the majority holds without any one of them', 'The only coalition member is essential: without it there is no majority']);
+  assert.deepEqual([K.outside(1, 3), K.outside(2, 3), K.outside(0, 3), K.outside(1, 1), K.outside(3, 3), K.outside(2, 2)],
+    ['מחוץ לקואליציה: מפלגה אחת מתוך 3 הכרחית, בלעדיה אין רוב', 'מחוץ לקואליציה: 2 מתוך 3 המפלגות הכרחיות, בלי כל אחת מהן אין רוב', 'מחוץ לקואליציה: אף מפלגה אינה הכרחית, הרוב נשאר גם בלי כל אחת מהן', 'מחוץ לקואליציה: המפלגה היחידה הכרחית, בלעדיה אין רוב', 'מחוץ לקואליציה: כל 3 המפלגות הכרחיות, בלי כל אחת מהן אין רוב', 'מחוץ לקואליציה: שתי המפלגות הכרחיות, בלי כל אחת מהן אין רוב']);
+  assert.deepEqual([E.outside(1, 3), E.outside(2, 3), E.outside(0, 3), E.outside(1, 1), E.outside(3, 3), E.outside(2, 2)],
+    ['Outside the coalition: 1 of the 3 parties is essential, without it there is no majority', 'Outside the coalition: 2 of the 3 parties are essential, without any one of them there is no majority', 'Outside the coalition: no party is essential, the majority holds without any one of them', 'Outside the coalition: the only party is essential, without it there is no majority', 'Outside the coalition: all 3 parties are essential, without any one of them there is no majority', 'Outside the coalition: both parties are essential, without either one there is no majority']);
   assert.equal(K.memberRow('הליכוד', 40, 'חסרים 21 לרוב', null), 'בלי הליכוד: 40 מנדטים (חסרים 21 לרוב)');
   assert.equal(K.memberRow('הציונות הדתית', 61, 'בדיוק רוב', null), 'בלי הציונות הדתית: 61 מנדטים (בדיוק רוב)');
   assert.equal(K.memberRow('עוצמה יהודית', 60, 'חסר מנדט אחד לרוב', 60), 'בלי עוצמה יהודית: 60 מנדטים (חסר מנדט אחד לרוב, תיקו 60 מול 60)');

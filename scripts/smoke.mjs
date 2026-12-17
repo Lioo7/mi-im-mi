@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, statSync, w
 import { join } from 'node:path';
 import { ROOT, loadData, PRESIDENT_HE, PRESIDENT_EN } from './lib.mjs';
 import { sleep, waitFor as waitFor_, serve as serve_, siteHeaders, launchChrome, pageClient, SETTLE_JS } from './browser.mjs';
-import { recommendationRows, sourceReply, groupRedLines, contextFor, presets, serializeState, parseState, ballotOrder, completions, parseLocation, stateKeysIn, selected, locationFor, closestTo, redLinesCrossed, dependence, neededCount, majorityMargin, investiture, coalitionGroups, analyze, peripheryClashes, pairSummary, matrixCell, addImpact, seatsByPosition, powerIndices, METHOD_ANCHORS } from '../site/js/compat.js';
+import { recommendationRows, sourceReply, groupRedLines, contextFor, presets, serializeState, parseState, ballotOrder, completions, parseLocation, stateKeysIn, selected, locationFor, closestTo, redLinesCrossed, dependence, neededCount, majorityMargin, investiture, coalitionGroups, analyze, peripheryClashes, pairSummary, matrixCell, addImpact, seatsByPosition, powerIndices, sameRoles, METHOD_ANCHORS } from '../site/js/compat.js';
 import { PROD_HOST } from '../site/js/stats.js';
 import { S } from '../site/js/strings.js';
 import { S as EN } from '../site/js/strings.en.js';
@@ -351,6 +351,9 @@ const SRC_SEL = RESULTS ? '.seat-src' : '.poll-legal';
 // #H1: the compact seats line under the coalition header, as each language should render it. Members only: the seats
 // against 61, no verdict. With supporters or abstainers: the vote line, the verdict, the members alone. Results mode:
 // the short source "(מקור: ועדת הבחירות)" at the end of the first line.
+// #57: with the government's roles (results mode only, GOV is null otherwise) the count is "לפי המנדטים: …", and the
+// verdict is the recorded Knesset vote with its own short source; every other coalition keeps "הייתה זוכה".
+const isGovRoles = (state) => Boolean(GOV) && sameRoles(state, GOV);
 function compactText(lng, state) {
   const c = posCtx[lng];
   const T = lng === 'he' ? S : EN;
@@ -359,7 +362,10 @@ function compactText(lng, state) {
   const v = investiture(c, state);
   const src = RESULTS ? ` (${T.elected.srcLabel}: ${T.elected.srcName})` : '';
   if (!coalitionGroups(state).outside.length) return [T.seats.compact(n(v.membersSeats), mg(v.membersSeats)).join(' · ') + src];
-  return [T.seats.vote(n(v.for), n(v.against), n(v.abstain)) + src, `${v.approved ? '✓' : '✕'} ${v.approved ? T.seats.approved : T.seats.rejected}`,
+  const gv = isGovRoles(state) ? GOV.vote : null;
+  return [`${gv ? `${T.gov.bySeats} ` : ''}${T.seats.vote(n(v.for), n(v.against), n(v.abstain))}${src}`,
+    gv ? `${gv.for > gv.against ? '✓' : '✕'} ${T.gov.won(T.fmtDate(gv.date), gv.for, gv.against, gv.abstained)} (${T.elected.srcLabel}: ${T.gov.protocol})`
+      : `${v.approved ? '✓' : '✕'} ${v.approved ? T.seats.approved : T.seats.rejected}`,
     T.seats.membersLine(n(v.membersSeats), mg(v.membersSeats))];
 }
 // #H1: the seats card after the friction card: the summary, and the rows (every selected party, by role then party order).
@@ -416,7 +422,9 @@ function seatsErrors(lng, state, got) {
   }
   const want = compactText(lng, state);
   if (JSON.stringify(got.compact) !== JSON.stringify(want)) out.push(`compact seats line: expected ${JSON.stringify(want)}, got ${JSON.stringify(got.compact)}`);
-  if (RESULTS && JSON.stringify(got.compactHrefs) !== JSON.stringify([meta.resultsSourceUrl])) out.push(`compact seats line: expected one source link to ${meta.resultsSourceUrl}, got ${JSON.stringify(got.compactHrefs)}`);
+  // The CEC link on the count; with the government's roles, the Knesset protocol's link on the verdict after it.
+  const wantHrefs = [meta.resultsSourceUrl, ...(isGovRoles(state) ? [GOV.vote.url] : [])];
+  if (RESULTS && JSON.stringify(got.compactHrefs) !== JSON.stringify(wantHrefs)) out.push(`compact seats line: expected the source links ${JSON.stringify(wantHrefs)}, got ${JSON.stringify(got.compactHrefs)}`);
   if (!RESULTS && !got.compactLegalFirst) out.push('compact seats line: the legal sentence must come first');
   const wc = seatsCardText(lng, state);
   const g = got.card;
@@ -903,7 +911,7 @@ try {
           const needed = (got.card?.summary ?? [])[0];
           // Fixed cases, from the data: רע״ם's vote against still leaves no majority in the scenario; 3 of 5 members needed.
           if (RESULTS && name === 'results-scenario-arab' && !(rows?.length === 6 && rows.includes('אם רע״ם תצביע נגד: 59 מול 61 · אין רוב'))) errors.push(`[${current}] expected 6 rows with "אם רע״ם תצביע נגד: 59 מול 61 · אין רוב", got ${JSON.stringify(rows)}`);
-          if (RESULTS && name === 'results-pivotal-partial' && (needed !== '3 מתוך 5 חברות נחוצות לרוב' || dependence(posCtx.he, st).filter((r) => r.needed).map((r) => r.partyId).join(',') !== 'likud,yashar,together')) errors.push(`[${current}] expected הליכוד, ישר!, ביחד needed (3 מתוך 5), got ${JSON.stringify(got.card?.summary)}`);
+          if (RESULTS && name === 'results-pivotal-partial' && (needed !== '3 מתוך 5 החברות הכרחיות: בלי כל אחת מהן אין רוב' || dependence(posCtx.he, st).filter((r) => r.needed).map((r) => r.partyId).join(',') !== 'likud,yashar,together')) errors.push(`[${current}] expected הליכוד, ישר!, ביחד needed (3 מתוך 5), got ${JSON.stringify(got.card?.summary)}`);
           if (RESULTS && name === 'results-coalition' && (rows !== null || needed !== S.seats.card.noMajority)) errors.push(`[${current}] the vote fails: the no-majority line and no rows expected`);
           if (RESULTS && name === 'results-ref' && (got.compact?.[0] !== '67 מנדטים · 6 מעל הרוב (מקור: ועדת הבחירות)' || !rows?.includes('בלי עוצמה יהודית: 60 מנדטים (חסר מנדט אחד לרוב, תיקו 60 מול 60)'))) errors.push(`[${current}] reference link: expected "67 מנדטים · 6 מעל הרוב" and the 60 מול 60 tie row (${JSON.stringify(got)})`);
           if (RESULTS && name === 'results-61' && got.compact?.[0] !== '61 מנדטים · בדיוק רוב (מקור: ועדת הבחירות)') errors.push(`[${current}] expected exactly 61 (${got.compact?.[0]})`);
@@ -1481,7 +1489,7 @@ try {
         const tagged = expanded.filter((r) => r.split('|')[0].split(',').includes('raam'));
         if (!tagged.length || !tagged.every((r) => r.includes('רע״ם (כיום תומכת)'))) errors.push(`[interaction] completions adding a supporter must tag it "(כיום תומכת)" (${tagged[0]})`);
         if (expanded.some((r) => !r.split('|')[0].split(',').includes('raam') && r.includes('(כיום'))) errors.push('[interaction] only current supporters/abstainers get a "(כיום …)" tag');
-        const deltas = await evaluate("[...document.querySelectorAll('#results .completions [data-act=\"complete\"]')].every((b) => /\\((אין חדשים|אחד חדש|\\d+ חדשים)\\)|אין נושא בסתירה חזיתית/.test(b.innerText) && /קווים אדומים חדשים|קו אדום חדש|אין קווים אדומים חדשים/.test(b.innerText))");
+        const deltas = await evaluate("[...document.querySelectorAll('#results .completions [data-act=\"complete\"]')].every((b) => /\\((אין חדשים|אחד חדש|\\d+ חדשים)\\)|אין נושא בסתירה חזיתית/.test(b.innerText) && /קווים אדומים נוספים|קו אדום נוסף|אין קווים אדומים נוספים/.test(b.innerText))");
         if (!deltas) errors.push('[interaction] each completion must show new clash topics and new red lines');
         await evaluate('window.scrollTo(0, document.querySelector("#results .completions").getBoundingClientRect().top + scrollY - 70)');
         await settle(200);
@@ -1931,8 +1939,11 @@ try {
         const n = await govCount();
         if (n) errors.push(`[${current}] ${n} government line(s), button(s) or note(s) shown outside results mode`);
         const body = await evaluate('document.body.innerText');
-        for (const t of [S.method.defaultRule, S.gov.protocol, S.gov.own]) if (body.includes(t)) errors.push(`[${current}] shows "${t}" outside results mode`);
+        for (const t of [S.method.defaultRule, S.gov.protocol, S.gov.own, S.gov.bySeats]) if (body.includes(t)) errors.push(`[${current}] shows "${t}" outside results mode`);
         if (path === '#results' + roles) {
+          // The government's roles in polls mode are a coalition like any other: the verdict stays "הייתה זוכה" (or not).
+          const verdict = await evaluate("document.querySelector('#results-coalition .verdict')?.innerText.replace(/\\s+/g, ' ').trim() ?? null");
+          if (SEATS_HIDDEN ? verdict !== null : ![`✓ ${S.seats.approved}`, `✕ ${S.seats.rejected}`].includes(verdict)) errors.push(`[${current}] the verdict outside results mode should be ${SEATS_HIDDEN ? 'absent' : `"${S.seats.approved}" or "${S.seats.rejected}"`}, got ${JSON.stringify(verdict)}`);
           await evaluate("document.querySelector('.party-btn[data-id=\"together\"]')?.click()");
           await settle(300);
           if (await evaluate("document.querySelector('#sheet .gov-note') !== null")) errors.push(`[${current}] Beyachad's sheet shows the government note outside results mode`);
@@ -1983,6 +1994,9 @@ try {
         const wantCard = JSON.stringify([true, T.gov.computed(v.for, v.against, v.abstain), srcLine(T, g.sources.filter((x) => x.url === gv.url), l),
           T.gov.actual(T.fmtDate(gv.date), gv.for, gv.against, gv.abstained, gv.absent), `${T.gov.notModeled} ›`, '#not-computed']);
         if (card !== wantCard) errors.push(`[${current}] seats card: expected ${wantCard}, got ${card}`);
+        // The compact line under the header (#57): "לפי המנדטים: בעד … " with the CEC link, then the recorded vote as a fact
+        // with the protocol's link, then the members alone; and the seats card's summary and rows, as for any coalition.
+        for (const e of seatsErrors(l, st, await evaluate(SEATS_JS))) errors.push(`[${current}] ${e}`);
         if (l === 'en') { const he = await evaluate(HEBREW_OUTSIDE); if (he) errors.push(`[${current}] Hebrew text outside lang="he": ${he}`); }
         await shoot(SIZES[0], `gov-landing${l === 'en' ? '-en' : ''}.png`);
         // The link to the method page's "not computed" item keeps the language, and lands on it with the count.

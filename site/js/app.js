@@ -772,14 +772,20 @@ const marginText = (seats) => S.seats.margin(C.majorityMargin(seats), isResults(
 
 // Investiture vote, its outcome, and the members' own seats against 61 (the builder's seats box and, with roles, the
 // compact line). `src` follows the vote line (the compact line's short source).
+// The government's roles (results mode only, gov() is null otherwise): the count is labelled "by seats", and the
+// verdict is the recorded Knesset vote with its source, a fact rather than "would win" (#57).
 function voteHtml(src = '') {
   const v = C.investiture(ctx, state);
   const S2 = S.seats;
   const n = (x) => S2.num(x, isResults());
+  const g = isGov() ? gov() : null;
+  const verdict = g
+    ? `<p class="verdict gov-verdict ${g.vote.for > g.vote.against ? 'is-yes' : 'is-no'}"><span aria-hidden="true">${g.vote.for > g.vote.against ? '✓' : '✕'}</span> ${keepWhole(S.gov.won(fmtDate(g.vote.date), g.vote.for, g.vote.against, g.vote.abstained))} <span class="src-short nw">(${esc(S.elected.srcLabel)}: <a href="${esc(g.vote.url)}" rel="noopener" target="_blank">${esc(S.gov.protocol)}</a>)</span></p>`
+    : `<p class="verdict ${v.approved ? 'is-yes' : 'is-no'}"><span aria-hidden="true">${v.approved ? '✓' : '✕'}</span> ${esc(v.approved ? S2.approved : S2.rejected)}</p>`;
   return {
     v,
-    html: `<p class="seats-line vote-line seat-fig"><strong>${segments(S2.vote(n(v.for), n(v.against), n(v.abstain)).split(' · '))}</strong>${src}</p>
-      <p class="verdict ${v.approved ? 'is-yes' : 'is-no'}"><span aria-hidden="true">${v.approved ? '✓' : '✕'}</span> ${esc(v.approved ? S2.approved : S2.rejected)}</p>
+    html: `<p class="seats-line vote-line seat-fig"><strong>${g ? `${esc(S.gov.bySeats)} ` : ''}${segments(S2.vote(n(v.for), n(v.against), n(v.abstain)).split(' · '))}</strong>${src}</p>
+      ${verdict}
       <p class="members-line seat-fig">${esc(S2.membersLine(n(v.membersSeats), marginText(v.membersSeats)))}</p>`,
   };
 }
