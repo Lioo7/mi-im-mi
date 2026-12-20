@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, statSync, w
 import { join } from 'node:path';
 import { ROOT, loadData, PRESIDENT_HE, PRESIDENT_EN } from './lib.mjs';
 import { sleep, waitFor as waitFor_, serve as serve_, siteHeaders, launchChrome, pageClient, SETTLE_JS } from './browser.mjs';
-import { recommendationRows, sourceReply, groupRedLines, contextFor, presets, serializeState, parseState, ballotOrder, completions, parseLocation, stateKeysIn, selected, locationFor, closestTo, redLinesCrossed, dependence, neededCount, majorityMargin, investiture, coalitionGroups, analyze, peripheryClashes, pairSummary, matrixCell, addImpact, seatsByPosition, powerIndices, sameRoles, METHOD_ANCHORS } from '../site/js/compat.js';
+import { redLineOwners, recommendationRows, sourceReply, groupRedLines, contextFor, presets, serializeState, parseState, ballotOrder, completions, parseLocation, stateKeysIn, selected, locationFor, closestTo, redLinesCrossed, dependence, neededCount, majorityMargin, investiture, coalitionGroups, analyze, peripheryClashes, pairSummary, matrixCell, addImpact, seatsByPosition, powerIndices, sameRoles, METHOD_ANCHORS } from '../site/js/compat.js';
 import { PROD_HOST } from '../site/js/stats.js';
 import { S } from '../site/js/strings.js';
 import { S as EN } from '../site/js/strings.en.js';
@@ -495,7 +495,7 @@ const CLOSEST_SHEET_JS = (T) => `(() => { const s = document.querySelector('#she
     full: rows(s.querySelector('.sheet-inner > .closest-list')), partial: part && !part.hidden ? rows(part) : null,
     toggle: toggle ? toggle.innerText.replace(/^[▸▾]\\s*/, '') + '|' + toggle.getAttribute('aria-expanded') : '',
     note: s.innerText.includes(${JSON.stringify(T.closest.partialNote)}), text: s.innerText.replace(/\\s+/g, ' '),
-    overflow: s.scrollWidth > s.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1 }; })()`;
+    overflow: s.scrollWidth > s.clientWidth + 1 || (document.documentElement.scrollWidth > innerWidth + 1 || innerWidth > screen.width) }; })()`;
 const FOCUS_JS = (id) => `document.activeElement === document.querySelector(${JSON.stringify(METHOD_GROUPS.includes(id) ? `#${id} > summary` : `#${id}`)})`;
 // The language switch: both names, the current one first as plain text (aria-current), the other a button, each with
 // its own lang; set off from the nav; and the header (logo, nav link, switch) on one line (up to 56px tall with the
@@ -521,7 +521,7 @@ const LINE_LAYOUT = `(() => { const bad = []; const l = document.querySelector('
   if (r.top < bar.bottom - 0.5) bad.push('under the sticky bar');
   for (const sel of ['#results-coalition .coalition-line', '#results ${SRC_SEL}', '#results .seats-line']) for (const e of document.querySelectorAll(sel)) {
     const b = e.getBoundingClientRect(); if (b.height && b.top < r.bottom - 0.5 && b.bottom > r.top + 0.5) bad.push('overlaps ' + sel); }
-  if (document.documentElement.scrollWidth > innerWidth) bad.push('horizontal scroll');
+  if (document.documentElement.scrollWidth > innerWidth || innerWidth > screen.width) bad.push('horizontal scroll');
   const [u, x] = l.querySelectorAll('button');
   for (const b of [u, x]) { const q = b.getBoundingClientRect(); if (q.width < 44 || q.height < 44) bad.push('target ' + Math.round(q.width) + 'x' + Math.round(q.height));
     if (q.left < r.left - 0.5 || q.right > r.right + 0.5) bad.push('button outside the line'); }
@@ -567,6 +567,7 @@ const FIT_COMMON = `const bad = []; const vw = document.documentElement.clientWi
   const textBox = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
   const out = (t, c) => t.left < c.left - .5 || t.right > c.right + .5;
   if (document.documentElement.scrollWidth > vw + 1) bad.push('the page scrolls sideways by ' + (document.documentElement.scrollWidth - vw) + 'px');
+  if (innerWidth > screen.width) bad.push('the page is ' + innerWidth + 'px wide on a ' + screen.width + 'px screen (the viewport widened to fit it)');
   const bar = document.querySelector('.topbar-in'); if (bar.scrollWidth > bar.clientWidth + 1) bad.push('header bar overflows');
   const parts = [document.querySelector('.brand'), document.querySelector('.navlink'), document.querySelector('.langswitch')].map((e) => e.getBoundingClientRect());
   if (parts.some((a, i) => parts.some((b, j) => j > i && a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5))) bad.push('header items overlap');
@@ -623,10 +624,10 @@ const SHEET_RECS = `(() => { const s = document.querySelector('#sheet'); if (!s.
     // One neutral style for every candidate: no class at all inside the rows.
     styled: [...(table?.querySelectorAll('tbody *') ?? [])].filter((e) => e.className || e.getAttribute('style')).length,
     hebrew: /[\\u0590-\\u05FF]/.test([...s.querySelectorAll('.sheet-inner *')].filter((e) => !e.closest('[lang="he"]') && !e.children.length).map((e) => e.innerText).join(' ')),
-    overflow: s.scrollWidth > s.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1 }; })()`;
+    overflow: s.scrollWidth > s.clientWidth + 1 || (document.documentElement.scrollWidth > innerWidth + 1 || innerWidth > screen.width) }; })()`;
 const LINE_JS = `(() => { const box = document.querySelector('#builder .seats-box'); const line = box?.querySelector('.recs-line'); const b = line?.querySelector('button');
   return { box: Boolean(box), line: Boolean(line), any: document.querySelectorAll('.recs-line, .recs-party').length, afterSrc: (line?.previousElementSibling?.classList.contains('positions-asof') && line.previousElementSibling.previousElementSibling?.classList.contains('seat-src')) ?? false,
-    text: b ? b.innerText.replace(/\\s+/g, ' ').trim() : null, h: b ? b.getBoundingClientRect().height : 0, overflow: document.documentElement.scrollWidth > innerWidth + 1 }; })()`;
+    text: b ? b.innerText.replace(/\\s+/g, ' ').trim() : null, h: b ? b.getBoundingClientRect().height : 0, overflow: (document.documentElement.scrollWidth > innerWidth + 1 || innerWidth > screen.width) }; })()`;
 const server = base ? null : await serve();
 const baseUrl = (base ?? server.url).replace(/\/?$/, '/');
 const onProd = new URL(baseUrl).hostname === PROD_HOST;
@@ -678,6 +679,10 @@ try {
   for (const f of readdirSync(SMOKE)) try { if (f !== 'timings.log' && !statSync(join(SMOKE, f)).isDirectory()) rmSync(join(SMOKE, f), { force: true }); } catch { /* another run removed it */ }
   step('start');
   const c = await pageClient(profile, { stepMs: STEP_MS, where });
+  // #72: every viewport emulation also sets the screen to the same size. Mobile emulation widens the layout viewport to
+  // content wider than it (innerWidth grows with it, so scrollWidth > innerWidth can't see it). The page-overflow checks
+  // also compare innerWidth with screen.width, the emulated width (unset, desktop reports the real screen's).
+  { const send = c.send; c.send = (method, params, ...rest) => send(method, method === 'Emulation.setDeviceMetricsOverride' ? { screenWidth: params.width, screenHeight: params.height, ...params } : params, ...rest); }
   c.on((m) => {
     if (m.method === 'Runtime.exceptionThrown') errors.push(`[${current}] exception: ${m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text}`);
     if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(`[${current}] console.error: ${m.params.args.map((a) => a.value ?? a.description).join(' ')}`);
@@ -831,7 +836,7 @@ try {
         const got = roles.startsWith('{') ? JSON.parse(roles) : roles;
         if (typeof got === 'string' || Object.keys(want).some((id) => got[id] !== want[id]) || Object.keys(got).length !== Object.keys(want).length) errors.push(`[${current}] role controls ${roles} do not match the link ${JSON.stringify(want)}`);
       }
-      const overflow = await evaluate('document.documentElement.scrollWidth > window.innerWidth + 1');
+      const overflow = await evaluate('(document.documentElement.scrollWidth > window.innerWidth + 1 || window.innerWidth > screen.width)');
       if (overflow) errors.push(`[${current}] horizontal page overflow`);
       const entity = await evaluate(ENTITY_JS);
       if (entity) errors.push(`[${current}] an HTML entity shown as text (escaped twice?): ${entity}`);
@@ -1037,7 +1042,7 @@ try {
           for (let y = 0; y <= max; y += 40) { window.scrollTo(0, y); const r = ${LEGAL_CHECK}; if (r) out.push(y + ': ' + r); }
           window.scrollTo(0, 0); return out.slice(0, 3).join(' | '); })()`);
         if (scrolled) errors.push(`[${current}] while scrolling: seat numbers visible without the full legal sentence at ${scrolled}`);
-        if (await evaluate('document.documentElement.scrollWidth > window.innerWidth + 1')) errors.push(`[${current}] horizontal page overflow`);
+        if (await evaluate('(document.documentElement.scrollWidth > window.innerWidth + 1 || window.innerWidth > screen.width)')) errors.push(`[${current}] horizontal page overflow`);
       }
     }
     log(`  ✓ legal sentence vs seat numbers: ${legalCases.length} views × 390×844, 375×667`);
@@ -1054,7 +1059,7 @@ try {
         await go(baseUrl + suffix + (l === 'en' ? '&l=en' : '')); // these suffixes all carry a fragment query
         await waitFor(() => evaluate("document.body.dataset.view !== undefined && document.querySelector('#footer')?.children.length > 0"));
         await settle(250);
-        const bad = await evaluate(`(() => { const out = []; if (document.documentElement.scrollWidth > innerWidth + 1) out.push('horizontal page overflow');
+        const bad = await evaluate(`(() => { const out = []; if ((document.documentElement.scrollWidth > innerWidth + 1 || innerWidth > screen.width)) out.push('horizontal page overflow');
           for (const e of document.querySelectorAll('.outside')) { const r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.right > innerWidth + 1)) out.push('marker outside the page: ' + e.innerText); }
           return out.join(' | '); })()`);
         if (bad) errors.push(`[${current}] ${bad}`);
@@ -1868,6 +1873,73 @@ try {
         await evaluate("document.querySelector('#sheet').close()");
       }
     }
+    // #72: in a pair-list row the red-line chip sits beside the title and the clash badge is alone at the inline end, so
+    // the badges form one column. A red-line row's name says whose red line it is. Checked in the supporters/abstainers
+    // card and the crises card's expanded pair list, both languages, at 390 and 360.
+    const ROW_FACTS_JS = `(() => [...document.querySelectorAll(%SCOPE%)].filter((b) => b.getBoundingClientRect().width > 0).map((b) => {
+      const cs = getComputedStyle(b); const rtl = cs.direction === 'rtl'; const r = b.getBoundingClientRect(); const lv = b.querySelector(':scope > .lv').getBoundingClientRect();
+      const title = b.querySelector(':scope > .pair-title');
+      return { key: b.dataset.key, a: b.dataset.a, b: b.dataset.b, kids: b.children.length, badgeEnd: Math.round((rtl ? lv.left : lv.right) * 10) / 10,
+        btnEnd: Math.round((rtl ? r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft) : r.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight)) * 10) / 10,
+        chips: b.querySelectorAll('.tag-red').length, chipsInTitle: title ? title.querySelectorAll('.tag-red').length : -1, text: b.textContent.replace(/\\s+/g, ' ').trim(), h: Math.round(r.height) };
+    }))()`;
+    const NARROW360 = { tag: 'xs', width: 360, height: 740, mobile: true, dpr: 2 };
+    for (const lng of ['he', 'en']) {
+      const T = lng === 'he' ? S : EN;
+      const c = posCtx[lng];
+      const sfx = lng === 'en' ? '&l=en' : '';
+      const nm = (id) => c.byId.get(id).name;
+      const cases = [
+        { tag: 'periphery', qs: 'm=yashar,together,democrats,yisrael-beiteinu&o=joint-list&a=raam,utj', scope: '#periphery-card .pair-btn', topicOf: (r) => r.key.slice(`per-${r.a}-`.length) },
+        { tag: 'crises', qs: 'm=yashar,democrats,raam', scope: '#results .pair-list .pair-btn', topicOf: (r) => r.key.slice('pair-'.length, r.key.length - `-${r.a}-${r.b}`.length) },
+      ];
+      // 125% text is where the title and the chip wrap: the badge column must hold there too.
+      for (const { size, pct } of [{ size: z, pct: 100 }, { size: NARROW360, pct: 100 }, { size: NARROW360, pct: 125 }]) {
+        await setSize(size);
+        for (const k of cases) {
+          const where = `[cells pair-row ${lng}@${size.width}/${pct}% ${k.tag}]`;
+          await go(`${baseUrl}#results?${k.qs}${sfx}`);
+          await waitFor(() => evaluate("document.body.dataset.view === 'results'"));
+          await settle(200);
+          if (k.tag === 'periphery') await evaluate("{ const d = document.querySelector('#periphery-card .periphery-details'); if (d) d.open = true; }");
+          else for (let i = 0; i < 12 && (await evaluate("document.querySelector('#results .gap-head[aria-expanded=\"false\"]') !== null")); i++) {
+            await evaluate("document.querySelector('#results .gap-head[aria-expanded=\"false\"]').click()");
+            await settle(120);
+          }
+          await settle(150);
+          if (pct !== 100) { await evaluate(ENLARGE(pct)); await settle(250); }
+          const rows = await evaluate(ROW_FACTS_JS.replace('%SCOPE%', JSON.stringify(k.scope)));
+          if (!rows.length) { errors.push(`${where} no pair rows found`); continue; }
+          let reds = 0;
+          for (const r of rows) {
+            const owners = redLineOwners(c, r.a, r.b, k.topicOf(r));
+            if (r.kids !== 2) errors.push(`${where} ${r.key}: a row has ${r.kids} children, want the title and the badge`);
+            if (r.chips !== (owners.length ? 1 : 0) || (owners.length && r.chipsInTitle !== 1)) errors.push(`${where} ${r.key}: red-line chip count ${r.chips} (in the title ${r.chipsInTitle}), want ${owners.length ? '1 in the title' : 0}`);
+            if (owners.length) {
+              reds++;
+              const want = `${T.redLine}${T.redLineOwner(owners.map(nm))}`;
+              if (!r.text.includes(want)) errors.push(`${where} ${r.key}: the name should include "${want}" (${r.text})`);
+            }
+            if (Math.abs(r.badgeEnd - r.btnEnd) > 1.5) errors.push(`${where} ${r.key}: the clash badge's inline-end edge ${r.badgeEnd} is not at the row's end ${r.btnEnd}`);
+            if (Math.abs(r.badgeEnd - rows[0].badgeEnd) > 1) errors.push(`${where} ${r.key}: the badge column is off (${r.badgeEnd} vs ${rows[0].badgeEnd})`);
+            if (r.h < 44) errors.push(`${where} ${r.key}: the row is ${r.h}px tall, the tap target is 44px`);
+          }
+          if (!reds) errors.push(`${where} no red-line row in this state: the check would prove nothing`);
+          if (k.tag === 'crises') {
+            const heads = await evaluate("[...document.querySelectorAll('#results .gap-head')].map((e) => e.getAttribute('aria-label'))");
+            if (!heads.some((h) => h.includes(`${T.redLine}${lng === 'he' ? ' של ' : ' of '}`))) errors.push(`${where} a red-line gap head should name whose red line it is (${JSON.stringify(heads)})`);
+          }
+          if (k.tag === 'periphery' && (size === z || pct === 125)) {
+            // The first red-line row in the middle of the screen (the card's top can be a screen above it at 125%).
+            await evaluate("(() => { const r = [...document.querySelectorAll('#periphery-card .pair-btn')].find((b) => b.querySelector('.tag-red')); (r ?? document.querySelector('#periphery-card')).scrollIntoView({ block: 'center' }); return true; })()");
+            await settle(200);
+            await shoot(size, `pair-row-red-line-${size === z ? 'm' : '360-125'}${lng === 'he' ? '' : '-en'}.png`, false);
+          }
+          if (pct !== 100) await evaluate(ENLARGE(100));
+        }
+      }
+      await setSize(z);
+    }
     // #49: a 🚩 cell shows the words behind the flag, right under it: the label, the verbatim quote (in English, our
     // translation under the Hebrew original), "<speaker>, <channel>, <date>" and its own source link.
     const redRow = loadData().positions.find((p) => p.partyId === 'shas' && p.topicId === 'draft');
@@ -2137,7 +2209,7 @@ try {
             if (fit) errors.push(`[${current}] not on the first screen (${hgt}px): ${fit}`);
             const legalBad = await evaluate(LEGAL_CHECK);
             if (legalBad) errors.push(`[${current}] seat numbers visible without their source line (${legalBad})`);
-            if (await evaluate('document.documentElement.scrollWidth > window.innerWidth + 1')) errors.push(`[${current}] horizontal page overflow`);
+            if (await evaluate('(document.documentElement.scrollWidth > window.innerWidth + 1 || window.innerWidth > screen.width)')) errors.push(`[${current}] horizontal page overflow`);
           }
         }
         await setSize(SIZES[0]);
@@ -2243,7 +2315,7 @@ try {
       await settle(250);
       const page = await evaluate(`JSON.stringify({ view: document.body.dataset.view, lang: document.documentElement.lang, dir: document.documentElement.dir, title: document.title,
         note: document.querySelector('#lang-note').hidden ? '' : document.querySelector('#lang-note').innerText.trim(), url: location.search + location.hash,
-        overflow: document.documentElement.scrollWidth > window.innerWidth + 1 })`).then(JSON.parse);
+        overflow: (document.documentElement.scrollWidth > window.innerWidth + 1 || window.innerWidth > screen.width) })`).then(JSON.parse);
       if (page.view !== expectView) errors.push(`[${current}] expected view "${expectView}", got "${page.view}"`);
       if (page.lang !== 'en' || page.dir !== 'ltr') errors.push(`[${current}] expected lang=en dir=ltr, got ${page.lang}/${page.dir}`);
       if (page.title !== EN.pageTitle) errors.push(`[${current}] <title> should be "${EN.pageTitle}", got "${page.title}"`);
@@ -2425,7 +2497,7 @@ try {
         }
         if (lng === 'he' && !(await evaluate("document.querySelector('#pair-view').innerText.includes('במצע יהדות התורה מ-1999 נכתב')"))) errors.push(`[${current}] the dated note from the 1999 platform is missing`);
         const view = await evaluate(`(() => { const v = document.querySelector('#view-pair').cloneNode(true); v.querySelectorAll('.pair-detail, .pair-sum').forEach((e) => e.remove());
-          const t = v.textContent; return JSON.stringify([document.documentElement.scrollWidth > innerWidth + 1, /מנדט|\\bseats?\\b/i.test(t), document.querySelector('#bar').hidden]); })()`);
+          const t = v.textContent; return JSON.stringify([(document.documentElement.scrollWidth > innerWidth + 1 || innerWidth > screen.width), /מנדט|\\bseats?\\b/i.test(t), document.querySelector('#bar').hidden]); })()`);
         if (view !== '[false,false,true]') errors.push(`[${current}] [overflow, seat text, bar shown] should be [false,false,true]: ${view}`);
         if (lng === 'en') { const he = await evaluate(HEBREW_OUTSIDE); if (he) errors.push(`[${current}] Hebrew text outside lang="he": ${he}`); }
         // English share links go through the /en/ entry page (#21); the fresh load below follows its redirect.
@@ -2534,7 +2606,7 @@ try {
           let bgEl = e; while (bgEl && getComputedStyle(bgEl).backgroundColor.match(/[\\d.]+/g)?.[3] === '0') bgEl = bgEl.parentElement;
           const a = lum(getComputedStyle(e).color); const b = lum(getComputedStyle(bgEl ?? document.body).backgroundColor);
           return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5; }).every(Boolean),
-        overflow: document.documentElement.scrollWidth > innerWidth + 1 })`).then(JSON.parse);
+        overflow: (document.documentElement.scrollWidth > innerWidth + 1 || innerWidth > screen.width) })`).then(JSON.parse);
       const wantGot = { h2: T.home.title, intro: ['H1', T.buildIntro(nTopics)], cards: want, after: 4, jump: ['↓', true],
         order: RESULTS ? ['LABEL', 'P.line', 'SELECT'] : [], contrast: true, overflow: false };
       if (JSON.stringify(got) !== JSON.stringify(wantGot)) errors.push(`[${current}] cards: expected ${JSON.stringify(wantGot)}, got ${JSON.stringify(got)}`);

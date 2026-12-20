@@ -37,6 +37,8 @@ const SHEETS = [
 const STATES = [
   ['results-61-collapsed', '#results?m=likud,yashar,together,democrats&o=raam&a=utj', []],
   ['landing-completions-all', '', ['#results [data-act="completions-all"]']],
+  // #72: an expanded pair list whose inquiry row carries the red-line chip (the Democrats' red line).
+  ['gap-expanded-red-line', '#results?m=yashar,democrats,raam', ['#results [data-key="gap-inquiry"]']],
 ];
 
 const args = process.argv.slice(2);
