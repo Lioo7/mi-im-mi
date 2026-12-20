@@ -2156,11 +2156,12 @@ try {
         if (JSON.stringify(got) !== JSON.stringify(['/', want(l), 'results', l])) errors.push(`[${current}] ${landing(l).slice(baseUrl.length) || '/'} should land on /${want(l)} (results, ${l}), got ${JSON.stringify(got)}`);
         // The header's order and text.
         const head = await evaluate(`(() => { const q = (s) => document.querySelector('#results-coalition ' + s);
-          const els = ['.gov-title', '.gov-head > .gov-src', '[data-act="own"]', '.gov-note', '.coalition-line', '.seats-compact'].map(q);
+          // #73: the note after the seats lines (who is in, the count, the vote and its source first).
+          const els = ['.gov-title', '.gov-head > .gov-src', '[data-act="own"]', '.coalition-line', '.seats-compact', '.gov-note'].map(q);
           if (els.some((e) => !e)) return { missing: els.map((e, i) => (e ? '' : i)).join('') };
           const inOrder = els.every((e, i) => !i || (els[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
           const t = (e) => e.innerText.replace(/\\s+/g, ' ').trim();
-          return { inOrder, texts: els.slice(0, 4).map(t), noteSrc: Boolean(els[3].querySelector('.gov-src a')) }; })()`);
+          return { inOrder, texts: [els[0], els[1], els[2], els[5]].map(t), noteSrc: Boolean(els[5].querySelector('.gov-src a')) }; })()`);
         // The note ends with its own source (inline, so the header stays short on a small phone).
         const wantHead = { inOrder: true, texts: [T.gov.title(g.number, T.fmtDate(g.swornIn)), srcLine(T, g.sources, l), T.gov.own, `${fill(g.notes[0][l], l)} ${srcLine(T, g.notes[0].sources, l)}`], noteSrc: true };
         if (JSON.stringify(head) !== JSON.stringify(wantHead)) errors.push(`[${current}] header: expected ${JSON.stringify(wantHead)}, got ${JSON.stringify(head)}`);
@@ -2190,13 +2191,11 @@ try {
           `${T.method.notComputed} ${T.gov.defectors(T.fmtDate(gv.date))} (${T.elected.srcLabel}: ${T.gov.protocol}).`, gv.url]);
         if (nc !== wantNc) errors.push(`[${current}] #not-computed: expected ${wantNc}, got ${nc}`);
         if (!(await evaluate(`document.querySelector('#calc')?.innerText.includes(${JSON.stringify(T.method.defaultRule)})`))) errors.push(`[${current}] the method page's default-view rule is missing`);
-        // The first screen: the title, the button and the CEC source line (and LEGAL_CHECK: no seat number without it).
-        // English at 375×667 with 125% text is too long for all three (as the task cards' English rule there, #26): the
-        // title and the button must be on screen, and the source still comes before any seat number shown.
+        // The first screen: the title, the button and the CEC source line (and LEGAL_CHECK: no seat number without it), at
+        // every size and text size in both languages (#73: no exemption since the note moved below the seats lines).
         for (const [w, hgt] of [[390, 844], [375, 667], [360, 740]]) {
           for (const pct of [100, 125]) {
-            const need = ['#results-coalition .gov-title', '#results-coalition [data-act="own"]',
-              ...(l === 'en' && w === 375 && pct === 125 ? [] : [`#results-coalition .seats-compact a[href="${meta.resultsSourceUrl}"]`])];
+            const need = ['#results-coalition .gov-title', '#results-coalition [data-act="own"]', `#results-coalition .seats-compact a[href="${meta.resultsSourceUrl}"]`];
             step(`gov-first-screen-${l}@${w}x${hgt}-${pct}%`);
             await setSize({ width: w, height: hgt, mobile: true, dpr: 2 });
             await go(landing(l));
