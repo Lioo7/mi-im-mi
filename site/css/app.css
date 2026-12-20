@@ -618,7 +618,7 @@ details.start-from[open] { padding-block-end: 10px; }
 .gov-title { margin: 0; font-size: 1.05rem; font-weight: 700; }
 .gov-src { margin: 2px 0 0; font-size: .85rem; color: var(--muted); }
 .gov-own { margin: 8px 0 0; }
-.gov-head .gov-note { margin-block: 8px 0; }
+.gov-notes .gov-note { margin-block: 8px 0; }
 .gov-note .gov-src { display: inline; margin: 0; font-size: .8rem; font-weight: 400; }
 .gov-vote { margin-block: 6px 10px; }
 .gov-vote p { margin-block: 4px 0; }

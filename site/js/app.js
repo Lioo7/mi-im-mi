@@ -466,17 +466,18 @@ function govNote(n) {
 }
 const govNoteFor = (pid) => (gov()?.notes ?? []).filter((n) => n.party === pid).map(govNote).join('');
 
-// The results header's first lines when the roles are the government's: its title with its source, the button that
-// opens an empty builder, and the notes. The coalition label and the seats line follow, as for any coalition.
+// The results header's first lines when the roles are the government's: its title with its source and the button that
+// opens an empty builder. The coalition label and the seats line follow, as for any coalition, then the notes (#73):
+// who is in, the count, the vote and its source come first, so the source stays on the first screen.
 function govHeader() {
   const g = gov();
   return `<div class="gov-head">
     <p class="gov-title">${esc(S.gov.title(g.number, fmtDate(g.swornIn)))}</p>
     <p class="gov-src">${govSources(g.sources)}</p>
     <p class="gov-own"><button type="button" class="btn btn-small" data-act="own" data-key="gov-own">${esc(S.gov.own)}</button></p>
-    ${(g.notes ?? []).map(govNote).join('')}
   </div>`;
 }
+const govNotes = () => `<div class="gov-notes">${(gov().notes ?? []).map(govNote).join('')}</div>`;
 
 // The seats card's lines for the government: the count by the lists' seats (after the card's CEC source line), then
 // the Knesset's source and its recorded vote, and the link to the method page's "not computed" item.
@@ -1084,7 +1085,7 @@ function renderResults() {
   const el = $('#results');
   const chosen = C.selected(state);
   $('#results-undo').innerHTML = undo ? undoLine() : '';
-  $('#results-coalition').innerHTML = chosen.length ? (isGov() ? govHeader() : '') + coalitionHeader() + seatsCompact() : '';
+  $('#results-coalition').innerHTML = chosen.length ? (isGov() ? govHeader() : '') + coalitionHeader() + seatsCompact() + (isGov() ? govNotes() : '') : '';
   $('#results-bar').innerHTML = `
     <a class="back" href="#build">${esc(S.nav.back)}</a>
     ${chosen.length >= 2 ? `<button type="button" class="btn btn-small" data-act="share" data-key="share">${esc(S.share.button)}</button>` : ''}`;
