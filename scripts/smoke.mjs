@@ -948,6 +948,12 @@ try {
         const q = stateParams(suffix);
         const side = [...(q.get('o') ?? '').split(','), ...(q.get('a') ?? '').split(',')].filter(Boolean);
         if (side.length) {
+          // #71: the card is open while the members alone are short of 61 (or seats are hidden), else collapsed. A
+          // collapsed card is checked for that, then opened, and its rows are checked the same way.
+          const wantOpen = SEATS_HIDDEN || !investiture(ctx, parseLocation(splitSuffix(suffix), passedIds).state).membersMajority;
+          const isOpen = await evaluate("document.querySelector('#results .periphery .periphery-details')?.open ?? null");
+          if (isOpen !== wantOpen) errors.push(`[${current}] supporters/abstainers card: open should be ${wantOpen} by the 61-seat rule, got ${isOpen}`);
+          if (isOpen === false) await evaluate("document.querySelector('#results .periphery .periphery-details').open = true");
           const per = await evaluate(`(() => { const c = document.querySelector('#results .periphery'); if (!c) return 'missing';
             const names = [...c.querySelectorAll('.per-party .row-title')].map((e) => e.innerText); return names.join('|'); })()`);
           const wantNames = side.map((id) => parties.find((p) => p.id === id).name);
@@ -1425,19 +1431,26 @@ try {
       if (m !== 'religious-zionism') errors.push(`[interaction] results mode: selecting הציונות הדתית should not add זהות (m=${m})`);
       const notes = await evaluate("['religious-zionism', 'zehut'].map((id) => document.querySelector(`[data-act=\"toggle\"][data-id=\"${id}\"] .prow-sub`)?.innerText || '').join('|')");
       if (!notes.split('|').every((t) => t.includes('רצו ברשימה משותפת (ט)'))) errors.push(`[interaction] joint-list note missing on the ט rows (${notes})`);
-      // The snapshot's pointer scrolls to the supporters/abstainers card, with its title below the sticky header.
-      for (const size of SIZES) {
-        await setSize(size);
-        await go(`${baseUrl}#results?m=yashar,together,democrats,yisrael-beiteinu&o=joint-list&a=raam,utj`);
-        await waitFor(() => evaluate("document.body.dataset.view === 'results' && document.querySelector('[data-act=\"to-periphery\"]') !== null"));
-        await settle(200);
-        await evaluate("document.querySelector('[data-act=\"to-periphery\"]').click()");
-        await settle(400);
-        const pos = await evaluate("(() => { const t = document.querySelector('#periphery-card h3').getBoundingClientRect(); const bar = document.querySelector('#results-bar').getBoundingClientRect(); return { top: Math.round(t.top), barBottom: Math.round(bar.bottom) }; })()");
-        if (pos.top < pos.barBottom || pos.top > pos.barBottom + 60) errors.push(`[interaction@${size.width}] after the pointer jump the card title must sit just below the sticky header (title top ${pos.top}, header bottom ${pos.barBottom})`);
-        if (await evaluate('document.activeElement?.closest("#periphery-card") === null')) errors.push(`[interaction@${size.width}] focus did not move to the supporters/abstainers card`);
-        if ((await evaluate('document.body.dataset.view')) !== 'results') errors.push(`[interaction@${size.width}] pointer must not change the view`);
-        if (size === SIZES[0]) await shoot(size, 'interaction-periphery-jump-m.png', false);
+      // The snapshot's pointer scrolls to the supporters/abstainers card, with its title below the sticky header. #71: a
+      // second coalition whose members alone have 61+ seats starts with the card collapsed, and the pointer opens it.
+      for (const qs of ['m=yashar,together,democrats,yisrael-beiteinu&o=joint-list&a=raam,utj', 'm=likud,yashar,together,democrats&o=raam&a=utj']) {
+        const wantOpen = SEATS_HIDDEN || !investiture(ctx, parseLocation({ search: '', hash: `#results?${qs}` }, passedIds).state).membersMajority;
+        for (const size of SIZES) {
+          await setSize(size);
+          await go(`${baseUrl}#results?${qs}`);
+          await waitFor(() => evaluate("document.body.dataset.view === 'results' && document.querySelector('[data-act=\"to-periphery\"]') !== null"));
+          await settle(200);
+          const open0 = await evaluate("document.querySelector('#periphery-card .periphery-details')?.open ?? null");
+          if (open0 !== wantOpen) errors.push(`[interaction@${size.width}] ${qs}: the supporters/abstainers card should start ${wantOpen ? 'open' : 'collapsed'} (got ${open0})`);
+          await evaluate("document.querySelector('[data-act=\"to-periphery\"]').click()");
+          await settle(400);
+          const pos = await evaluate("(() => { const t = document.querySelector('#periphery-card h3').getBoundingClientRect(); const bar = document.querySelector('#results-bar').getBoundingClientRect(); return { top: Math.round(t.top), barBottom: Math.round(bar.bottom) }; })()");
+          if (pos.top < pos.barBottom || pos.top > pos.barBottom + 60) errors.push(`[interaction@${size.width}] after the pointer jump the card title must sit just below the sticky header (title top ${pos.top}, header bottom ${pos.barBottom})`);
+          if (await evaluate('document.activeElement?.closest("#periphery-card") === null')) errors.push(`[interaction@${size.width}] focus did not move to the supporters/abstainers card`);
+          if (!(await evaluate("document.querySelector('#periphery-card .periphery-details')?.open === true"))) errors.push(`[interaction@${size.width}] ${qs}: the pointer must open the supporters/abstainers card`);
+          if ((await evaluate('document.body.dataset.view')) !== 'results') errors.push(`[interaction@${size.width}] pointer must not change the view`);
+          if (size === SIZES[0] && wantOpen) await shoot(size, 'interaction-periphery-jump-m.png', false);
+        }
       }
       await setSize(z);
     }
@@ -1449,7 +1462,7 @@ try {
       await settle(300);
       const card = await evaluate(`(() => { const c = document.querySelector('#results .completions'); if (!c) return null;
         return { title: c.querySelector('h3').innerText, note: c.innerText.includes(${JSON.stringify(S.completions.note)}), rows: [...c.querySelectorAll('[data-act="complete"]')].map((b) => b.dataset.ids) }; })()`);
-      const wantRows = completions(ctx, pr.coalition.members).list.slice(0, 6).map((x) => x.add.join(','));
+      const wantRows = completions(ctx, pr.coalition.members).list.slice(0, 3).map((x) => x.add.join(','));
       if (!card) errors.push('[interaction] completions card missing for a coalition short of 61');
       else {
         if (card.title !== S.completions.title || !card.note) errors.push(`[interaction] completions card title/note wrong (${card.title})`);
@@ -1467,7 +1480,7 @@ try {
         await settle(300);
         if ((await frag()) !== before) errors.push('[interaction] undo after a completion did not restore the coalition');
       }
-      // The change bloc (48): fewest lists first, so "+ הליכוד" alone leads; 6 rows, then "הציגו את כל N" shows all.
+      // The change bloc (48): fewest lists first, so "+ הליכוד" alone leads; 3 rows (#71), then "הציגו את כל N" shows all.
       // With רע״ם supporting, a completion that adds it is tagged "(כיום תומכת)".
       const change = { members: ['yashar', 'together', 'democrats', 'yisrael-beiteinu'], supporters: ['raam'] };
       const all = completions(ctx, change.members);
@@ -1476,11 +1489,11 @@ try {
       await settle(300);
       const rowsOf = () => evaluate("[...document.querySelectorAll('#results .completions [data-act=\"complete\"]')].map((b) => b.dataset.ids + '|' + b.querySelector('.row-title').innerText)");
       const first = await rowsOf();
-      if (first.length !== Math.min(6, all.total)) errors.push(`[interaction] completions should show 6 rows before "show all", got ${first.length}`);
+      if (first.length !== Math.min(3, all.total)) errors.push(`[interaction] completions should show 3 rows before "show all", got ${first.length}`);
       if (RESULTS && !first[0]?.startsWith('likud|')) errors.push(`[interaction] change bloc: "+ הליכוד" should come first (${first[0]})`);
       const toggle = await evaluate("(() => { const t = document.querySelector('#results [data-act=\"completions-all\"]'); return t ? t.innerText + '|' + t.getAttribute('aria-expanded') : ''; })()");
-      if (all.total > 6 && toggle !== `${S.completions.showAll(all.total)}|false`) errors.push(`[interaction] completions toggle missing or wrong (${toggle})`);
-      if (all.total > 6) {
+      if (all.total > 3 && toggle !== `${S.completions.showAll(all.total)}|false`) errors.push(`[interaction] completions toggle missing or wrong (${toggle})`);
+      if (all.total > 3) {
         await evaluate("document.querySelector('#results [data-act=\"completions-all\"]').click()");
         await settle(300);
         const expanded = await rowsOf();
@@ -1495,6 +1508,99 @@ try {
         await settle(200);
         await shoot(z, 'interaction-completions-change-m.png', false);
       }
+    }
+    // #71: a shorter results page. In both languages at 390 and 1280:
+    // - The government landing (results mode): "מה חסר לרוב" shows 3 rows and "הציגו את כל N" (aria-expanded false). A real
+    //   tap (CDP input) lists all N in completions() order (aria-expanded true) with no layout shift after the tap. The
+    //   supporters/abstainers card is open (the members alone have fewer than 61 seats), with a row per supporter/abstainer.
+    // - A coalition whose members alone have 61+: the card starts collapsed, its title on screen, and a real tap on the
+    //   summary opens it with its rows, with no layout shift. Seats hidden: open.
+    // - The jump row: buttons only (no a[href]), one per rendered target in page order. Each keeps location.hash and
+    //   history.length, focuses its target heading, and puts it just below the sticky header (or scrolls to the page's
+    //   end when the target is too close to it). No row with fewer than two members.
+    {
+      const tapCls = async (sel) => {
+        const pt = await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.left + Math.min(20, r.width / 2), r.top + r.height / 2]; })()`);
+        if (!pt) return null;
+        await settle(200);
+        await evaluate("window.__cls71 = 0; window.__obs71?.disconnect(); window.__obs71 = new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls71 += e.value; }); window.__obs71.observe({ type: 'layout-shift' }); true");
+        for (const type of ['mousePressed', 'mouseReleased']) await c.send('Input.dispatchMouseEvent', { type, x: pt[0], y: pt[1], button: 'left', clickCount: 1 });
+        await settle(500);
+        return evaluate('window.__cls71');
+      };
+      const JUMP_TARGETS = [['completions', '#results .completions h3'], ['periphery', '#periphery-card h3'], ['matrix', '#matrix-title']];
+      const checkJumps = async (where) => {
+        const got = await evaluate(`JSON.stringify({ hrefs: document.querySelectorAll('#results-jump a[href]').length, keys: [...document.querySelectorAll('#results-jump [data-act="jump"]')].map((b) => b.dataset.key) })`).then(JSON.parse);
+        const want = (await evaluate(`JSON.stringify(${JSON.stringify(JUMP_TARGETS)}.filter(([, s]) => document.querySelector(s)).map(([k]) => 'jump-' + k))`).then(JSON.parse));
+        if (got.hrefs) errors.push(`[${where}] the jump row must hold buttons only, found ${got.hrefs} a[href]`);
+        if (got.keys.join() !== want.join()) errors.push(`[${where}] jump row ${got.keys.join()} != ${want.join()}`);
+        for (const key of got.keys) {
+          const res = await evaluate(`(async () => { window.scrollTo(0, 0); const h0 = location.hash, n0 = history.length; const b = document.querySelector('[data-key="${key}"]'); const target = document.querySelector(b.dataset.target);
+            b.click(); await new Promise((r) => setTimeout(r, 400)); const bar = document.querySelector('#results-bar').getBoundingClientRect(); const t = target.getBoundingClientRect();
+            return JSON.stringify({ hash: location.hash === h0, hist: history.length === n0, focus: document.activeElement === target, top: Math.round(t.top), bar: Math.round(bar.bottom),
+              end: Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1, open: target.closest('details')?.open ?? true }); })()`).then(JSON.parse);
+          if (!res.hash || !res.hist) errors.push(`[${where}] ${key} changed the fragment (${!res.hash}) or history (${!res.hist})`);
+          if (!res.focus) errors.push(`[${where}] ${key} did not focus its target heading`);
+          if (!res.open) errors.push(`[${where}] ${key} must open the collapsed card it jumps to`);
+          if (res.top < res.bar || (res.top > res.bar + 60 && !res.end)) errors.push(`[${where}] after ${key} the heading must sit just below the sticky header (top ${res.top}, header ${res.bar})`);
+        }
+      };
+      const BIG = 'm=likud,yashar,together,democrats&o=raam&a=utj';
+      for (const l of ['he', 'en']) {
+        const T = l === 'he' ? S : EN;
+        const L = l === 'en' ? '&l=en' : '';
+        for (const size of SIZES) {
+          await setSize(size);
+          const where = `interaction-71-${l}@${size.width}`;
+          if (GOV && !SEATS_HIDDEN) {
+            step(`${where}-landing`);
+            await go(`${baseUrl}${l === 'en' ? 'en/' : ''}`);
+            await waitFor(() => evaluate("document.body.dataset.view === 'results' && document.querySelector('#results .completions') !== null && document.querySelector('#matrix-title') !== null"));
+            await settle(300);
+            const st = govState(GOV);
+            const all = completions(ctx, st.members);
+            const rows = () => evaluate("[...document.querySelectorAll('#results .completions [data-act=\"complete\"]')].map((b) => b.dataset.ids).join(';')");
+            const toggle = () => evaluate("(() => { const t = document.querySelector('#results [data-act=\"completions-all\"]'); return t ? t.innerText + '|' + t.getAttribute('aria-expanded') : ''; })()");
+            if ((await rows()) !== all.list.slice(0, 3).map((x) => x.add.join(',')).join(';')) errors.push(`[${where}] landing: the first 3 completions expected (${await rows()})`);
+            if (all.total > 3) {
+              if ((await toggle()) !== `${T.completions.showAll(all.total)}|false`) errors.push(`[${where}] landing: toggle "${T.completions.showAll(all.total)}" expected (${await toggle()})`);
+              const cls = await tapCls('#results [data-act="completions-all"]');
+              if ((await rows()) !== all.list.map((x) => x.add.join(',')).join(';')) errors.push(`[${where}] landing: "show all" must list all ${all.total} in order (${await rows()})`);
+              if ((await toggle()) !== `${T.completions.showFewer}|true`) errors.push(`[${where}] landing: after "show all" the toggle reads "${T.completions.showFewer}", expanded (${await toggle()})`);
+              if (cls !== 0) errors.push(`[${where}] landing: layout shift ${cls} after "show all" (want 0)`);
+            }
+            const per = await evaluate("JSON.stringify({ open: document.querySelector('#periphery-card .periphery-details')?.open ?? null, n: document.querySelectorAll('#periphery-card .per-party').length })").then(JSON.parse);
+            const side = st.supporters.length + st.abstainers.length;
+            const wantOpen = !investiture(ctx, st).membersMajority;
+            if (per.open !== wantOpen || per.n !== side) errors.push(`[${where}] landing: the supporters/abstainers card should be ${wantOpen ? 'open' : 'collapsed'} with ${side} parties (open ${per.open}, ${per.n})`);
+            await checkJumps(`${where}-landing`);
+          }
+          step(`${where}-61`);
+          await go(`${baseUrl}#results?${BIG}${L}`);
+          await waitFor(() => evaluate("document.body.dataset.view === 'results' && document.querySelector('#periphery-card') !== null && document.querySelector('#matrix-title') !== null"));
+          await settle(300);
+          const bigOpen = SEATS_HIDDEN || !investiture(ctx, parseLocation({ search: '', hash: `#results?${BIG}` }, passedIds).state).membersMajority;
+          const p0 = await evaluate("JSON.stringify({ open: document.querySelector('#periphery-card .periphery-details').open, title: (() => { const r = document.querySelector('#periphery-card h3').getBoundingClientRect(); return r.height > 0 && r.width > 0; })() })").then(JSON.parse);
+          if (p0.open !== bigOpen || !p0.title) errors.push(`[${where}] 61+: the card should start ${bigOpen ? 'open' : 'collapsed'} with its title shown (open ${p0.open}, title ${p0.title})`);
+          if (!p0.open) {
+            const cls = await tapCls('#periphery-card summary');
+            const after = await evaluate("JSON.stringify({ open: document.querySelector('#periphery-card .periphery-details').open, rows: [...document.querySelectorAll('#periphery-card .per-party')].filter((e) => e.getBoundingClientRect().height > 0).length })").then(JSON.parse);
+            if (!after.open || after.rows !== 2) errors.push(`[${where}] 61+: a tap on the title must open the card with its 2 parties (open ${after.open}, ${after.rows} shown)`);
+            if (cls !== 0) errors.push(`[${where}] 61+: layout shift ${cls} after opening the card (want 0)`);
+            await go(`${baseUrl}#results?${BIG}${L}`);
+            await waitFor(() => evaluate("document.body.dataset.view === 'results' && document.querySelector('#matrix-title') !== null"));
+            await settle(300);
+          }
+          await checkJumps(`${where}-61`);
+          if (size === SIZES[0]) await shoot(size, `interaction-jump-${l}.png`, false);
+        }
+        // Fewer than two members: no jump row.
+        await go(`${baseUrl}#results?m=likud${L}`);
+        await waitFor(() => evaluate("document.body.dataset.view === 'results' && document.querySelector('#footer')?.children.length > 0"));
+        await settle(200);
+        if (await evaluate("document.querySelector('#results-jump nav') !== null")) errors.push(`[interaction-71-${l}] a single member must show no jump row`);
+      }
+      await setSize(z);
     }
     // The skip link (#44): Tab from the top focuses it, Enter moves focus to the current view's h1 and keeps the view and
     // the fragment (its href is a route, so following it would switch to the results view).
