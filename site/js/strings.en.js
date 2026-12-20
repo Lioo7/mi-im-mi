@@ -554,7 +554,9 @@ export const S = {
     rolesRules: (seats, linked) => [
       'Each party has one of four roles: in the coalition, supporter from outside, abstainer, or opposed. Opposed is the default for any party not picked.',
       'The crises, what unites it, the friction and the map of positions are checked only among coalition members. The gaps of supporters and abstainers with the coalition members are shown in a separate card.',
-      'When the coalition members alone have fewer than 61 seats, the coalition depends on its supporters and abstainers, so their card is open. With 61 or more, the card is collapsed and can be opened. When seat numbers are not shown, it is open.',
+      seats
+        ? 'When the coalition members alone have fewer than 61 seats, the coalition depends on its supporters and abstainers, so their card is open. With 61 or more, the card is collapsed and can be opened.'
+        : 'The card of the supporters and abstainers is open, and can be closed.',
       ...(seats ? [
         'The confidence vote: for = the seats of the coalition members and the supporters. Abstaining = the seats of the abstainers. Against = everyone else, assuming every party not marked votes against. The government wins the confidence vote when there are more votes for than against (a majority of those voting).',
         'Whether the coalition members alone have 61 seats is shown separately.',
