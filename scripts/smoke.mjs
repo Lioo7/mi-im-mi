@@ -1537,12 +1537,14 @@ try {
         for (const key of got.keys) {
           const res = await evaluate(`(async () => { window.scrollTo(0, 0); const h0 = location.hash, n0 = history.length; const b = document.querySelector('[data-key="${key}"]'); const target = document.querySelector(b.dataset.target);
             b.click(); await new Promise((r) => setTimeout(r, 400)); const bar = document.querySelector('#results-bar').getBoundingClientRect(); const t = target.getBoundingClientRect();
-            return JSON.stringify({ hash: location.hash === h0, hist: history.length === n0, focus: document.activeElement === target, top: Math.round(t.top), bar: Math.round(bar.bottom),
+            return JSON.stringify({ hash: location.hash === h0, hist: history.length === n0, focus: document.activeElement === target, top: Math.round(t.top), bottom: Math.round(t.bottom), vh: innerHeight, bar: Math.round(bar.bottom),
               end: Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1, open: target.closest('details')?.open ?? true }); })()`).then(JSON.parse);
           if (!res.hash || !res.hist) errors.push(`[${where}] ${key} changed the fragment (${!res.hash}) or history (${!res.hist})`);
           if (!res.focus) errors.push(`[${where}] ${key} did not focus its target heading`);
           if (!res.open) errors.push(`[${where}] ${key} must open the collapsed card it jumps to`);
           if (res.top < res.bar || (res.top > res.bar + 60 && !res.end)) errors.push(`[${where}] after ${key} the heading must sit just below the sticky header (top ${res.top}, header ${res.bar})`);
+          // At the page's end the heading can sit lower, but it must still be fully on screen, below the header.
+          if (res.end && res.bottom > res.vh) errors.push(`[${where}] after ${key} at the page's end the heading must be on screen (bottom ${res.bottom}, viewport ${res.vh})`);
         }
       };
       const BIG = 'm=likud,yashar,together,democrats&o=raam&a=utj';
