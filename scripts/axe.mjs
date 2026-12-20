@@ -32,6 +32,12 @@ const SHEETS = [
   // #57: Beyachad's sheet from the landing, with the government's note (results mode only).
   ['party-gov-note', '', ['#matrix .party-btn[data-id="together"]']],
 ];
+// #71: page states scanned as rendered (details left as they are), after the clicks: the supporters/abstainers card
+// collapsed (members alone 61+), and the landing with "הציגו את כל N" expanded (results mode; elsewhere not shown).
+const STATES = [
+  ['results-61-collapsed', '#results?m=likud,yashar,together,democrats&o=raam&a=utj', []],
+  ['landing-completions-all', '', ['#results [data-act="completions-all"]']],
+];
 
 const args = process.argv.slice(2);
 const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
@@ -118,6 +124,19 @@ try {
           await scan(current);
           scans++;
         }
+        for (const [name, hash, clicks] of STATES) {
+          current = `${mode} ${lng} ${z.tag} ${name}`;
+          await go(baseUrl + withLang(hash), z);
+          await evaluate(SETTLE_JS(500));
+          let shown = true;
+          for (const sel of clicks) {
+            if (!(await evaluate(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.click(); return true; })()`))) { shown = false; break; }
+            await evaluate(SETTLE_JS(500));
+          }
+          if (!shown) { notShown.add(name); continue; }
+          await scan(current);
+          scans++;
+        }
         for (const [name, hash, clicks] of SHEETS) {
           current = `${mode} ${lng} ${z.tag} sheet:${name}`;
           await go(baseUrl + withLang(hash), z);
@@ -135,7 +154,7 @@ try {
     }
     server?.stop();
     server = null;
-    lines.push(`${mode}: ${scans} scans in ${Math.round((Date.now() - tm) / 1000)}s${notShown.size ? ` (not shown in this mode: ${[...notShown].join(', ')} sheet)` : ''}`);
+    lines.push(`${mode}: ${scans} scans in ${Math.round((Date.now() - tm) / 1000)}s${notShown.size ? ` (not shown in this mode: ${[...notShown].join(', ')})` : ''}`);
   }
 } catch (/** @type {any} */ e) {
   errors.push(`[${current}] ${e.message}`);
