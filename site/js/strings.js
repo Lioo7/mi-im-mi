@@ -277,6 +277,8 @@ export const S = {
     NODATA: { label: 'אין מספיק עמדות', icon: '–' },
   },
   redLine: 'קו אדום',
+  // Read after the visible "קו אדום" in a row's accessible name (#72): whose red line it is.
+  redLineOwner: (names) => ` של ${names.join(' ו')}`,
   componentsDisagree: 'חלוקים בתוך הרשימה',
   componentsIcon: '◐',
   componentsNote: (names) => `רשימה משותפת של ${names}. כשהמרכיבים חלוקים בנושא, התא מסומן ◐ והתקציר מפרט את עמדת כל אחד.`,

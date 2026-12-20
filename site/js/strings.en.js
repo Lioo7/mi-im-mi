@@ -264,6 +264,8 @@ export const S = {
     NODATA: { label: 'Not enough positions', icon: '–' },
   },
   redLine: 'Red line',
+  // Read after the visible "Red line" in a row's accessible name (#72): whose red line it is.
+  redLineOwner: (names) => ` of ${names.join(' and ')}`,
   componentsDisagree: 'Divided within the list',
   componentsIcon: '◐',
   componentsNote: (names) => `A joint list of ${names}. Where its components differ on a topic, the cell is marked ◐ and the summary gives each one's position.`,

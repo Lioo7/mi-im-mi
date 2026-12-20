@@ -71,6 +71,14 @@ function levelBadge(level, extraClass = '') {
   return `<span class="lv lv-${level} ${extraClass}"><span aria-hidden="true">${l.icon}</span> ${esc(l.label)}</span>`;
 }
 
+// A pair-list row's two children (#72): the title with, beside it, the red-line chip when the red line made the clash
+// (its owner read out after it), and the clash badge alone at the inline end, so the badges line up in every row.
+function pairRowHtml(textHtml, level, owners) {
+  const chip = owners.length
+    ? ` <span class="tag tag-red"><span aria-hidden="true">🚩</span> ${esc(S.redLine)}<span class="sr-only">${esc(S.redLineOwner(owners.map(name)))}</span></span>` : '';
+  return `<span class="pair-title"><span>${textHtml}</span>${chip}</span>${levelBadge(level)}`;
+}
+
 // ---------- state ----------
 function applyState(next) {
   // Roles are disjoint; a party in two lists keeps the first of members > supporters > abstainers.
@@ -966,9 +974,9 @@ function crisesCard(r) {
     const head = R.pairsInTopic(c.morePairs + 1, R.levelIn[w.level]);
     const list = open ? `<p class="pair-list-head">${esc(head)}</p><ul class="pair-list" id="pairs-${c.topicId}" aria-label="${esc(head)}">${pairs.map((p) => `
       <li><button type="button" class="pair-btn" data-act="pair-sheet" data-a="${p.a}" data-b="${p.b}" data-key="pair-${c.topicId}-${p.a}-${p.b}">
-        <span>${esc(name(p.a))} ↔ ${esc(name(p.b))}</span>${levelBadge(p.level)}</button></li>`).join('')}</ul>` : '';
+        ${pairRowHtml(`${esc(name(p.a))} ↔ ${esc(name(p.b))}`, p.level, C.redLineOwners(ctx, p.a, p.b, c.topicId))}</button></li>`).join('')}</ul>` : '';
     return `<li class="gap${open ? ' is-open' : ''}">
-      <button type="button" class="row-btn gap-head" data-act="expand" data-id="${c.topicId}" data-key="gap-${c.topicId}" aria-expanded="${open}"${open ? ` aria-controls="pairs-${c.topicId}"` : ''} aria-label="${esc(`${topic(c.topicId).short}: ${name(w.a)} ↔ ${name(w.b)}, ${tag}${w.byRedLine ? `, ${S.redLine}` : ''}. ${topic(c.topicId).name}. ${open ? R.collapse : R.expand}`)}">
+      <button type="button" class="row-btn gap-head" data-act="expand" data-id="${c.topicId}" data-key="gap-${c.topicId}" aria-expanded="${open}"${open ? ` aria-controls="pairs-${c.topicId}"` : ''} aria-label="${esc(`${topic(c.topicId).short}: ${name(w.a)} ↔ ${name(w.b)}, ${tag}${w.byRedLine ? `, ${S.redLine}${S.redLineOwner(C.redLineOwners(ctx, w.a, w.b, c.topicId).map(name))}` : ''}. ${topic(c.topicId).name}. ${open ? R.collapse : R.expand}`)}">
         <span class="gap-main">
           <span class="row-title">${esc(topic(c.topicId).short)}: ${esc(name(w.a))} ↔ ${esc(name(w.b))}</span>
           <span class="row-meta"><span class="lv lv-${w.level}"><span aria-hidden="true">${S.levels[w.level].icon}</span> ${esc(tag)}</span>${w.byRedLine ? ` <span class="tag tag-red"><span aria-hidden="true">🚩</span> ${esc(S.redLine)}</span>` : ''}</span>
@@ -1217,7 +1225,7 @@ function peripheryCard() {
     <p class="row-title">${outsideChip(outsideParty(row.partyId))}</p>
     ${row.items.length ? `<ul class="pair-list">${row.items.map((i) => `
       <li><button type="button" class="pair-btn" data-act="pair-sheet" data-a="${i.a}" data-b="${i.b}" data-key="per-${i.a}-${i.topicId}">
-        <span>${esc(topic(i.topicId).short)}: ${esc(R.versus(name(i.b)))}</span>${levelBadge(i.level)}${i.byRedLine ? ` <span class="tag tag-red"><span aria-hidden="true">🚩</span> ${esc(S.redLine)}</span>` : ''}</button></li>`).join('')}</ul>`
+        ${pairRowHtml(`${esc(topic(i.topicId).short)}: ${esc(R.versus(name(i.b)))}`, i.level, C.redLineOwners(ctx, i.a, i.b, i.topicId))}</button></li>`).join('')}</ul>`
     : `<p class="muted small">${esc(R.peripheryNone)}</p>`}
   </li>`).join('');
   // Native <details> (#71), its title in the summary (as the method page's groups): open by the rule unless the visitor

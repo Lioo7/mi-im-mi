@@ -58,6 +58,14 @@ export function pairLevel(idx, partyA, partyB, topicId) {
   return level(posOf(idx, partyA, topicId), posOf(idx, partyB, topicId));
 }
 
+// Whose red line made a pair's gap of 2 a clash (#72): the party or parties of the pair that declared the topic a red
+// line. Empty when the pair is not a clash by a red line.
+/** @param {Context} ctx @param {string} partyA @param {string} partyB @param {string} topicId @returns {string[]} */
+export function redLineOwners(ctx, partyA, partyB, topicId) {
+  if (!pairLevel(ctx.idx, partyA, partyB, topicId).byRedLine) return [];
+  return [partyA, partyB].filter((id) => posOf(ctx.idx, id, topicId)?.redLine);
+}
+
 // Context shared by everything below: data indexes and party order.
 // rankBySeats=false (seats hidden) drops poll seats from every tie-break, so no ordering reveals poll standings.
 // `seats` (optional Map id -> seats) overrides pollAvg, e.g. with election results; `lists` maps id -> its results list.

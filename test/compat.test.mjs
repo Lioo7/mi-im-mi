@@ -6,7 +6,7 @@ import {
   parseLocation, parsePair, locationFor, moveLegacyState, localize, contextFor,
   lowCoverage, addImpact, crisesHeading, breakdown, ballotOrder, selected, completions, redLinesCrossed, closestTo, groupRedLines,
   peripheryClashes, pivotal, coalitionGroups, canUndo, seatsByPosition, shownBreakdown, AXIS,
-  dependence, neededCount, majorityMargin,
+  dependence, neededCount, majorityMargin, redLineOwners,
 } from '../site/js/compat.js';
 
 const P = (partyId, topicId, position, redLine = false) => ({ partyId, topicId, position, redLine });
@@ -975,4 +975,18 @@ test('seatsByPosition: a member with no stated position, or no row at all, is in
   assert.deepEqual(r.noPosition, { seats: 40, partyIds: ['a', 'c'] });
   assert.deepEqual(r.byPosition.map((g) => g.seats), [0, 0, 20, 0, 0]);
   assert.deepEqual(seatsByPosition(ctx, [], 't2').noPosition, { seats: 0, partyIds: [] });
+});
+
+test('redLineOwners names whose red line made a gap of 2 a clash (#72)', () => {
+  const c = fixture([
+    P('a', 't1', 2, true), P('b', 't1', 0),            // gap 2, a's red line
+    P('a', 't2', 2), P('b', 't2', 0),                  // gap 2, no red line
+    P('a', 't3', 2), P('b', 't3', -1),                 // gap 3: a clash without a red line
+    P('c', 't1', -2, true), P('d', 't1', 0, true),     // gap 2, both red lines
+  ]);
+  assert.deepEqual(redLineOwners(c, 'a', 'b', 't1'), ['a']);
+  assert.deepEqual(redLineOwners(c, 'b', 'a', 't1'), ['a']);
+  assert.deepEqual(redLineOwners(c, 'a', 'b', 't2'), []);
+  assert.deepEqual(redLineOwners(c, 'a', 'b', 't3'), []);
+  assert.deepEqual(redLineOwners(c, 'c', 'd', 't1'), ['c', 'd']);
 });
