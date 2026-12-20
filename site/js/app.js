@@ -27,8 +27,11 @@ let lastPreset = null;
 // clears on the next coalition change, undo, close, or leaving the results view. Kept across a language switch.
 let undo = null;
 // "מה חסר לרוב": rows shown before "הציגו את כל N"; the toggle resets whenever the coalition changes.
-const COMPLETIONS_SHOWN = 6;
+const COMPLETIONS_SHOWN = 3;
 let showAllCompletions = false;
+// The supporters/abstainers card (#71): null follows the rule (open while the members alone are short of 61, or when
+// seats are hidden); a visitor's own open/close is kept until the roles change.
+let peripheryOpen = null;
 // "הקואליציות הקרובות לעמדות של X" in the party sheet: rows shown before "הציגו את כל N", and the collapsed list of
 // coalitions with a partner silent on 3+ topics. Reset whenever the list opens for a party.
 const CLOSEST_SHOWN = 5;
@@ -75,6 +78,7 @@ function applyState(next) {
   const supporters = ordered([...new Set(next.supporters ?? [])].filter((id) => !members.includes(id)));
   const abstainers = ordered([...new Set(next.abstainers ?? [])].filter((id) => !members.includes(id) && !supporters.includes(id)));
   if (members.join() !== state.members.join()) showAllCompletions = false;
+  if ([members, supporters, abstainers].join('|') !== [state.members, state.supporters ?? [], state.abstainers ?? []].join('|')) peripheryOpen = null;
   state = { base: next.base ?? null, members, supporters, abstainers };
   if (state.base && !state.members.includes(state.base)) state.base = null;
 }
@@ -1171,7 +1175,7 @@ function completionsCard() {
   const toggle = total > COMPLETIONS_SHOWN
     ? `<button type="button" class="link-btn" data-act="completions-all" data-key="completions-all" aria-expanded="${showAllCompletions}">${esc(showAllCompletions ? K.showFewer : K.showAll(total))}</button>` : '';
   return `<section class="card completions">
-    <h3>${esc(K.title)}</h3>
+    <h3 tabindex="-1">${esc(K.title)}</h3>
     <p class="note note-soft">${esc(K.note)}</p>
     ${isResults() ? '' : pollLegalLine()}
     ${isResults() ? srcLine() : ''}
@@ -1216,11 +1220,43 @@ function peripheryCard() {
         <span>${esc(topic(i.topicId).short)}: ${esc(R.versus(name(i.b)))}</span>${levelBadge(i.level)}${i.byRedLine ? ` <span class="tag tag-red"><span aria-hidden="true">🚩</span> ${esc(S.redLine)}</span>` : ''}</button></li>`).join('')}</ul>`
     : `<p class="muted small">${esc(R.peripheryNone)}</p>`}
   </li>`).join('');
+  // Native <details> (#71), its title in the summary (as the method page's groups): open by the rule unless the visitor
+  // opened or closed it for these roles.
+  const open = peripheryOpen ?? peripheryOpenByRule();
   return `<section class="card periphery" id="periphery-card">
-    <h3 tabindex="-1">${esc(R.peripheryTitle)}</h3>
-    <p class="muted small">${esc(R.peripheryIntro)}</p>
-    <ul class="list">${items}</ul>
+    <details class="periphery-details"${open ? ' open' : ''}>
+      <summary data-key="periphery-summary"><h3 tabindex="-1">${esc(R.peripheryTitle)}</h3></summary>
+      <p class="muted small">${esc(R.peripheryIntro)}</p>
+      <ul class="list">${items}</ul>
+    </details>
   </section>`;
+}
+
+// The rule stated on the method page (#71): open while the members alone have fewer than 61 seats (the coalition then
+// depends on its supporters and abstainers), and whenever seat numbers are not shown. The same test as the completions card.
+const peripheryOpenByRule = () => !showSeats() || !C.investiture(ctx, state).membersMajority;
+
+// The jump row (#71): buttons, never href anchors, so the fragment (the coalition) and history are left untouched. One
+// per section that is rendered, in page order, each named by its card's title (shortened).
+function jumpRow() {
+  const J = S.results.jump;
+  const targets = [
+    ['completions', '#results .completions h3', J.completions],
+    ['periphery', '#periphery-card h3', J.periphery],
+    ['matrix', '#matrix-title', J.matrix],
+  ].filter(([, sel]) => $(sel));
+  if (!targets.length) return '';
+  return `<nav class="jump-row" aria-label="${esc(J.label)}"><ul class="jump-list" role="list">${targets.map(([key, sel, label]) => `
+    <li><button type="button" class="link-btn jump-btn" data-act="jump" data-target="${esc(sel)}" data-key="jump-${key}">${esc(label)} <span aria-hidden="true">↓</span></button></li>`).join('')}</ul></nav>`;
+}
+
+function jumpTo(sel) {
+  const h = /** @type {HTMLElement | null} */ (document.querySelector(sel));
+  if (!h) return;
+  const d = h.closest('details');
+  if (d && !d.open) d.open = true;
+  h.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  h.focus({ preventScroll: true });
 }
 
 // ---------- matrix ----------
@@ -1260,7 +1296,7 @@ function renderMatrix() {
   }).join('')}
     </div>`;
   el.innerHTML = `
-    <h2>${esc(M.title)}</h2>
+    <h2 id="matrix-title" tabindex="-1">${esc(M.title)}</h2>
     <p class="muted small tap-hint">${esc(S.how.tapHint)}</p>
     ${colorBy}
     <p class="muted small">${esc(base ? M.relBase(name(base)) : M.relWorst)}</p>
@@ -1626,7 +1662,7 @@ function route(initial = false) {
 function render() {
   const focusKey = /** @type {HTMLElement | null} */ (document.activeElement)?.dataset?.key;
   if (view === 'build') renderBuilder();
-  if (view === 'results') { renderResults(); renderMatrix(); }
+  if (view === 'results') { renderResults(); renderMatrix(); $('#results-jump').innerHTML = state.members.length >= 2 ? jumpRow() : ''; }
   if (view === 'pair') renderPair();
   renderBar();
   // The CSP allows no inline style attributes; set the meters' widths through the CSSOM.
@@ -1716,12 +1752,12 @@ function onClick(e) {
       focusResultsHeading();
       break;
     }
-    case 'to-periphery': {
-      const h = $('#periphery-card h3');
-      h?.scrollIntoView({ block: 'start' });
-      h?.focus({ preventScroll: true });
+    case 'to-periphery':
+      jumpTo('#periphery-card h3');
       break;
-    }
+    case 'jump':
+      jumpTo(el.dataset.target);
+      break;
     case 'completions-all':
       showAllCompletions = !showAllCompletions;
       render();
@@ -1828,6 +1864,11 @@ function onRadioKey(e) {
 
 function bind() {
   document.addEventListener('click', onClick);
+  // The visitor's own open/close of the supporters/abstainers card survives re-renders until the roles change (#71).
+  $('#results').addEventListener('toggle', (e) => {
+    const d = /** @type {HTMLDetailsElement} */ (e.target);
+    if (d.classList?.contains('periphery-details')) peripheryOpen = d.open;
+  }, true);
   document.addEventListener('keydown', onRadioKey);
   window.addEventListener('hashchange', () => route());
   window.addEventListener('popstate', onPopState);

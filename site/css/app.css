@@ -560,6 +560,13 @@ details.dep > p { margin: 0 0 6px; }
 .periphery-link { margin: 8px 0 0; }
 .outside-block .periphery-link { margin: 0; }
 .periphery-link .link-btn { font-size: .95rem; text-align: start; }
+/* #71: the supporters/abstainers card collapses by the stated rule; its title is the summary (as the method groups). */
+details.periphery-details > summary { cursor: pointer; padding-block: 4px; min-block-size: 44px; box-sizing: border-box; }
+details.periphery-details > summary > h3 { display: inline; margin: 0; }
+details.periphery-details[open] > summary { margin-block-end: .6em; }
+/* #71: the jump row under the results header: one wrapping row of buttons that scroll, never change the fragment. */
+.jump-list { display: flex; flex-wrap: wrap; gap: 0 14px; list-style: none; margin: 6px 0 0; padding: 0; }
+.jump-btn { font-size: .95rem; padding-inline: 0; text-align: start; }
 .scenario-list { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 10px; }
 .scenario .preset { inline-size: 100%; text-align: start; }
 .scen-src { margin: 4px 4px 0; font-size: .85rem; color: var(--muted); }
