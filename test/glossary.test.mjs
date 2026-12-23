@@ -51,7 +51,7 @@ const sourceTexts = (pick) => (scenarios?.scenarios ?? []).flatMap((sc) => sc.so
   .filter(Boolean).map((t) => [`scenario ${sc.id} source`, t])));
 // promises.json (#74): our own Hebrew (reasons, notes, context lines, evidence, MK notes). Quotes, agreement titles and the related statements' exchange are verbatim and not ours.
 const promiseTexts = (d) => !d ? [] : [
-  ...d.items.flatMap((i) => [[`promise ${i.id} reason`, i.reason], [`promise ${i.id} note`, i.note], [`promise ${i.id} context`, i.context]]),
+  ...d.items.flatMap((i) => [[`promise ${i.id} reason`, i.reason], [`promise ${i.id} note`, i.note], [`promise ${i.id} context`, i.context], [`promise ${i.id} contextAfter`, i.contextAfter]]),
   ...Object.entries(d.evidence).map(([id, e]) => [`evidence ${id}`, e.he]),
   ...Object.entries(d.mkNotes).flatMap(([p, ns]) => ns.map((n) => [`mkNote ${p}`, n.he])),
   ...Object.entries(d.relatedStatements).flatMap(([p, ss]) => ss.flatMap((x) => [[`related ${p}`, x.channel], [`related ${p}`, x.note]])),

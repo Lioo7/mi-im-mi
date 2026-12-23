@@ -8,6 +8,7 @@
 .promise:first-child { border-block-start: 0; }
 .promise-party { margin-block: 0 4px; font-size: 1.05rem; }
 .promise-context { margin-block: 0 4px; }
+.promise-after { margin-block: 4px; }
 .promise-status { margin-block: 6px; }
 .promise-reason { margin-block: 6px; }
 

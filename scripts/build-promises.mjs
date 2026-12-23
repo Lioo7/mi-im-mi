@@ -78,7 +78,7 @@ const items = rows.filter((/** @type {Rec} */ r) => !r.removed).map((/** @type {
   return {
     id: r.id, party: r.party, kind: r.kind, topic: r.topic ?? null,
     speaker: r.newSpeaker ?? r.speaker, date: r.date, context: r.context ?? null,
-    quote, quoteTranslation: arabic ? stripTr(r.quoteTranslation) : null, quoteTranslatedBy: arabic ? 'האתר' : null,
+    quote, contextAfter: r.contextAfter ?? null, quoteTranslation: arabic ? stripTr(r.quoteTranslation) : null, quoteTranslatedBy: arabic ? 'האתר' : null,
     sourceUrl: r.sourceUrl, status: r.label, reason: r.he, note: r.note ?? null,
     evidence: r.evidence.map(useEvidence), dueDate: r.due ?? null,
   };

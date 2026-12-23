@@ -37,7 +37,7 @@ function promiseItem(it, d) {
   const key = LABEL_KEYS.find((k) => C.PROMISE_LABELS[k] === it.status);
   return `<li class="promise" data-id="${esc(it.id)}" data-party="${esc(it.party)}" data-date="${esc(it.date)}" tabindex="-1">
     <h3 class="promise-party">${esc(name(it.party))}</h3>
-    <blockquote>${it.context ? `<p class="promise-context muted small">${bidi(it.context)}</p>` : ''}${app.quoteHtml(q)}<p class="q-by">${bidi(quoteAttribution(q, name(it.party), S))}</p></blockquote>
+    <blockquote>${it.context ? `<p class="promise-context muted small">${bidi(it.context)}</p>` : ''}${app.quoteHtml(q)}${it.contextAfter ? `<p class="promise-context promise-after muted small">${bidi(it.contextAfter)}</p>` : ''}<p class="q-by">${bidi(quoteAttribution(q, name(it.party), S))}</p></blockquote>
     <p class="source"><a href="${esc(it.sourceUrl)}" rel="noopener" target="_blank">${esc(T.source)}</a></p>
     <p class="promise-status">${labelTag(key)}</p>
     <p class="promise-reason">${bidi(fillTokens(it.reason))}${it.note ? ` ${bidi(fillTokens(it.note))}` : ''}</p>

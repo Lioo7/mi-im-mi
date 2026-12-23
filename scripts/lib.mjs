@@ -867,7 +867,11 @@ export function validatePromises(data, { parties, topics, scenarios, meta = null
     if (!PROMISE_STATUSES.includes(it.status)) errors.push(`${at}: bad status ${it.status}`);
     if (typeof it.reason !== 'string' || !it.reason.trim()) errors.push(`${at}: needs a reason`);
     else if (GENERIC_REASONS.some((re) => re.test(it.reason))) errors.push(`${at}: a generic reason, say what is missing for this promise`);
-    for (const k of ['reason', 'note', 'context']) tokens(at, it[k]);
+    for (const k of ['reason', 'note', 'context', 'contextAfter']) tokens(at, it[k]);
+    // Before the quote: only what the speaker was asked. What explains a word in the quote comes after the quote, as a
+    // full phrase, so nothing is explained before it is read.
+    if (it.context != null && !/^תשובה לשאלה /.test(it.context)) errors.push(`${at}: only the question asked goes before the quote, anything else goes in contextAfter`);
+    if (it.contextAfter != null && /^״[^״]*״:/.test(it.contextAfter)) errors.push(`${at}: contextAfter must be a full phrase, not "word: meaning"`);
     if (it.quoteTranslation && it.quoteTranslatedBy == null) errors.push(`${at}: a translation needs quoteTranslatedBy`);
     const ev = it.evidence ?? [];
     for (const e of ev) if (!evidence[e]) errors.push(`${at}: evidence ${e} does not resolve`);

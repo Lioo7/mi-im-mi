@@ -178,7 +178,7 @@ test('validatePromises: the order, the tokens, the parties in meta.json, and no 
   const d = copy();
   d.items.reverse();
   assert.ok(has(check(d), /mechanical order/));
-  for (const k of ['reason', 'note', 'context']) {
+  for (const k of ['reason', 'note', 'context', 'contextAfter']) {
     const d3 = copy();
     d3.items[0][k] = 'ראו {party:nobody}.';
     assert.ok(has(check(d3), /bad token/), k);
@@ -190,6 +190,17 @@ test('validatePromises: the order, the tokens, the parties in meta.json, and no 
   d5.government = { ...d5.government, members: [] };
   assert.ok(has(check(d5), /government must equal/));
   assert.ok(has(check(promises, { meta: { promiseParties: ['likud'] } }), /promiseParties must be/));
+});
+
+test('validatePromises: before the quote only the question asked, an explanation after it as a full phrase', () => {
+  const d = copy();
+  d.items[0].context = '״היא״: הממשלה הבאה';
+  assert.ok(has(check(d), /only the question asked goes before the quote/));
+  d.items[0].context = 'תשובה לשאלה אם יצטרף לממשלה';
+  d.items[0].contextAfter = '״היא״: הממשלה הבאה';
+  assert.ok(has(check(d), /contextAfter must be a full phrase/));
+  d.items[0].contextAfter = 'ב״היא״ הכוונה לממשלה הבאה';
+  assert.deepEqual(check(d), check(copy()));
 });
 
 test('validatePromises: a due-date label must match asOf', () => {
