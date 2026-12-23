@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { REPLY_KINDS, contextFor } from '../site/js/compat.js';
+import { REPLY_KINDS, contextFor, PROMISE_STATUSES, PROMISE_KINDS, promiseOrder } from '../site/js/compat.js';
 import { S as HE } from '../site/js/strings.js';
 import { S as EN } from '../site/js/strings.en.js';
 
@@ -14,7 +14,7 @@ import { S as EN } from '../site/js/strings.en.js';
  * @typedef {{ parties: import('../site/js/compat.js').Party[], topics: import('../site/js/compat.js').Topic[],
  *   meta: import('../site/js/compat.js').Meta, positions: import('../site/js/compat.js').Position[],
  *   results: import('../site/js/compat.js').Results | null, scenarios: Rec | null, recommendations: Rec | null,
- *   changelog: Rec | null }} Data
+ *   changelog: Rec | null, promises: Rec | null }} Data
  */
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -30,6 +30,7 @@ export const exists = existsSync;
 export const RESULTS_FILE = 'results-26.json';
 export const SCENARIOS_FILE = 'scenarios.json';
 export const RECOMMENDATIONS_FILE = 'recommendations.json';
+export const PROMISES_FILE = 'promises.json';
 
 /** @returns {Data} */
 export function loadData() {
@@ -42,6 +43,7 @@ export function loadData() {
     scenarios: exists(join(DATA, SCENARIOS_FILE)) ? readJson(join(DATA, SCENARIOS_FILE)) : null,
     recommendations: exists(join(DATA, RECOMMENDATIONS_FILE)) ? readJson(join(DATA, RECOMMENDATIONS_FILE)) : null,
     changelog: exists(join(DATA, 'changelog.json')) ? readJson(join(DATA, 'changelog.json')) : null,
+    promises: exists(join(DATA, PROMISES_FILE)) ? readJson(join(DATA, PROMISES_FILE)) : null,
   };
 }
 
@@ -681,7 +683,7 @@ export function validateDownload(data, files) {
 // only as {party:<id>} / {topic:<id>} tokens. `reviewed` is the fingerprint of the data files when the list was last
 // checked, so any data change fails validate until it gets an entry or an explicit `node scripts/changelog.mjs --ack`.
 export const CHANGELOG_FILE = 'changelog.json';
-export const CHANGE_KINDS = ['results', 'placement', 'name', 'scenario', 'recommendations', 'notes', 'sources', 'redlines', 'government'];
+export const CHANGE_KINDS = ['results', 'placement', 'name', 'scenario', 'recommendations', 'notes', 'sources', 'redlines', 'government', 'promises'];
 const TOKEN = /\{(party|topic):([^}]*)\}/g;
 
 // sha256 of every data file the site shows, except the changelog itself, in name order.
@@ -731,6 +733,147 @@ export function validateChangelog(log, { parties, topics, positions, fingerprint
     if (tokens(e.he) !== tokens(e.en)) errors.push(`${at}: he and en must name the same parties and topics`);
   });
   if (log.reviewed !== fingerprint) errors.push('changelog: the data changed since the changelog was last reviewed. Add an entry to site/data/changelog.json for a change a visitor would notice, then run node scripts/changelog.mjs --ack');
+  return errors;
+}
+
+// ---------- promises (#74) ----------
+// The text layer of the agreement PDFs (pdftotext) mirrors some punctuation around numbers in Hebrew lines. One
+// deterministic normalization, applied the same way to a clause and to its agreement's text before the substring
+// check, so what the site shows is still proven to be in the document:
+//   'התשכ"ט ,1969-בתוך' → 'התשכ"ט-1969, בתוך'   'ו 2028-ייקבע' → 'ו-2028 ייקבע'   '75%במוסד' → '75% במוסד'
+//   '(להלן": הצעת' → '(להלן: "הצעת'
+const HEB = '\u05D0-\u05EA';
+/** @type {[RegExp, string][]} */
+const CLAUSE_FIXES = [
+  [new RegExp(` ,(\\d[\\d.,]*)-(?=[${HEB}])`, 'g'), '-$1, '],
+  [new RegExp(`(^|[\\s(])([ובלהמש]) (\\d[\\d.,]*%?)-(?=[${HEB}])`, 'gm'), '$1$2-$3 '],
+  [new RegExp(`(\\d%)(?=[${HEB}])`, 'g'), '$1 '],
+  [new RegExp(`([${HEB}])": (?=[${HEB}])`, 'g'), '$1: "'],
+];
+/** @param {string} text */
+export const normalizeClause = (text) => CLAUSE_FIXES.reduce((t, [re, rep]) => t.replace(re, rep), text);
+
+// An agreement's text as J1 cut its clauses from it (research/audit/tools/j-clauses.mjs, `load`, copied unchanged): the
+// raw pdftotext layer (text.txt) without bidi marks, page headers and list markers, its lines joined. A clause is
+// verbatim when it is a substring of this text, both after normalizeClause.
+const BIDI_MARKS = /[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+const AGREEMENT_HEADER = /הסכם קואליציוני לכינון הממשלה|הסכם הצטרפות להסכם קואליציוני|הסכם נלווה להסכם קואליציוני|^-?\d+-?$/;
+const MARK_END = [/\s+\(\s?\)\s?\d+\s*$/, /\s+\(\s?[א-ת]{1,2}\s?\)\s*$/, /\s+\(\d+\)\s*$/, /\s{2,}[א-ת]\.\s*$/];
+const MARK_START = /^(\(\s?[א-ת]{1,2}\s?\)|\(\s?\)\s?\d+|\(\d+\))\s*/;
+/** @param {string} raw */
+export function cleanAgreementText(raw) {
+  let text = '';
+  for (const page of raw.replace(BIDI_MARKS, '').split('\f')) {
+    for (let line of page.split('\n')) {
+      line = line.trim();
+      if (!line || AGREEMENT_HEADER.test(line)) continue;
+      for (const m of MARK_END) line = line.replace(m, '');
+      line = line.replace(/\s+/g, ' ').replace(MARK_START, '');
+      text += line + ' ';
+    }
+  }
+  return text.replace(/(\d)([א-ת])/g, '$1 $2').replace(/ ([,.;:])(?=[א-ת"״(])/g, '$1 ').replace(/\s+/g, ' ');
+}
+
+// Compilation pieces (lists of broken or kept promises, or of contradictions between agreements) are leads only, never a
+// source (owner, 23.12.2026: by URL, not by outlet). Checked against every URL in promises.json, quotes included.
+export const COMPILATION_URLS = [
+  'kan.org.il/content/kan-news/politic/1127497',
+  'israelhayom.com/news/politcal/article/403635',
+  'jpost.com/israel-news/politics-and-diplomacy/article-917659',
+  'jpost.com/israel-news/article-917707',
+  'i24news.co.il/news/news/politics/religion-state-contradictions-new-government-deals',
+  'mila-zo-mila.vercel.app',
+  'hm-news.co.il/676050',
+  'jdn.co.il/articles-and-opinions/2786688',
+];
+// host without www., no query or fragment, no trailing slash. An entry also covers the pages under it (a bare host:
+// the whole site).
+/** @param {string} url */
+export function normUrl(url) {
+  try {
+    const u = new URL(url);
+    return `${u.hostname.replace(/^www\./, '')}${decodeURI(u.pathname).replace(/\/+$/, '')}`;
+  } catch { return url; }
+}
+/** @param {string} url */
+export const isCompilation = (url) => { const n = normUrl(url); return COMPILATION_URLS.some((c) => n === c || n.startsWith(`${c}/`)); };
+
+// Every URL in a value, by the key path, for the http(s) and compilation checks.
+/** @param {unknown} v @param {string} path @param {[string, string][]} out */
+function urlsIn(v, path, out) {
+  if (Array.isArray(v)) v.forEach((x, i) => urlsIn(x, `${path}[${i}]`, out));
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) {
+    if (/^(url|sourceUrl|archiveUrl)$/i.test(k) || /Url$/.test(k)) { if (x != null) out.push([`${path}.${k}`, String(x)]); }
+    else urlsIn(x, `${path}.${k}`, out);
+  }
+}
+
+/**
+ * site/data/promises.json, built by scripts/build-promises.mjs (never by hand).
+ * @param {Rec | null} data @param {{ parties: Rec[], scenarios: Rec | null, agreementText?: ((dir: string) => string | null) | null }} ctx
+ * @returns {string[]}
+ */
+export function validatePromises(data, { parties, scenarios, agreementText = null }) {
+  if (data == null) return [];
+  /** @type {string[]} */
+  const errors = [];
+  const pids = new Set(parties.map((p) => p.id));
+  if (!isDate(data.asOf)) errors.push('promises: asOf must be YYYY-MM-DD');
+  if (JSON.stringify(data.government) !== JSON.stringify(scenarios?.government)) errors.push('promises: government must equal scenarios.json → government');
+  const clauses = data.clauses ?? {}, acts = data.acts ?? {}, agreements = data.agreements ?? {};
+  for (const [id, c] of Object.entries(clauses)) {
+    if (!agreements[c.agreement]) errors.push(`promises clause ${id}: unknown agreement ${c.agreement}`);
+    if (typeof c.text !== 'string' || !c.text.trim() || typeof c.section !== 'string' || !Number.isInteger(c.page)) errors.push(`promises clause ${id}: needs text, section and page`);
+    if (agreementText) {
+      const full = agreementText(agreements[c.agreement]?.dir ?? c.agreement);
+      if (full != null && !normalizeClause(cleanAgreementText(full)).includes(normalizeClause(c.text))) errors.push(`promises clause ${id}: text is not in the agreement's text layer`);
+    }
+  }
+  for (const [id, a] of Object.entries(acts)) {
+    if (!isDate(a.date) || typeof a.he !== 'string' || !a.he.trim() || !a.sources?.length) errors.push(`promises act ${id}: needs date, he and sources`);
+  }
+  const seen = new Set();
+  const items = data.items ?? [];
+  items.forEach((/** @type {Rec} */ it, /** @type {number} */ i) => {
+    const at = `promises item ${it.id ?? i}`;
+    if (seen.has(it.id)) errors.push(`${at}: duplicate id`);
+    seen.add(it.id);
+    if (!pids.has(it.party)) errors.push(`${at}: unknown party ${it.party}`);
+    if (!PROMISE_KINDS.includes(it.kind)) errors.push(`${at}: bad kind ${it.kind}`);
+    if (!isDate(it.date) || it.date > data.asOf) errors.push(`${at}: date must be YYYY-MM-DD, not after asOf`);
+    if (typeof it.quote !== 'string' || !it.quote.trim() || typeof it.speaker !== 'string' || !it.speaker.trim()) errors.push(`${at}: needs quote and speaker`);
+    if (it.status !== null && !PROMISE_STATUSES.includes(it.status)) errors.push(`${at}: bad status ${it.status}`);
+    if (typeof it.reason !== 'string' || !it.reason.trim()) errors.push(`${at}: needs a reason`);
+    for (const t of (it.reason ?? '').matchAll(TOKEN)) if (t[1] !== 'party' || !pids.has(t[2])) errors.push(`${at}: bad token {${t[1]}:${t[2]}}`);
+    if (/[{}]/.test((it.reason ?? '').replace(TOKEN, ''))) errors.push(`${at}: a brace outside a {party:<id>} token`);
+    if (it.quoteTranslation && it.quoteTranslatedBy == null) errors.push(`${at}: a translation needs quoteTranslatedBy`);
+    const ev = it.evidence ?? [];
+    for (const e of ev) {
+      const ok = e.type === 'government' || (e.type === 'clause' && clauses[e.id]) || (e.type === 'act' && acts[e.id]) || (e.type === 'vote' && e.url);
+      if (!ok) errors.push(`${at}: evidence ${JSON.stringify(e)} does not resolve`);
+    }
+    // No source, no status.
+    if (it.status !== null && !ev.length) errors.push(`${at}: status ${it.status} without evidence`);
+    if (it.status === 'טרם הגיע המועד' || it.status === 'המועד עבר') {
+      if (!isDate(it.dueDate)) errors.push(`${at}: ${it.status} needs a dueDate`);
+      else if ((data.asOf < it.dueDate) !== (it.status === 'טרם הגיע המועד')) errors.push(`${at}: ${it.status} does not match asOf ${data.asOf} and dueDate ${it.dueDate}`);
+    }
+  });
+  const sorted = [...items].sort(promiseOrder);
+  if (sorted.some((x, i) => x !== items[i])) errors.push('promises: items must be in the mechanical order (kind, then date, then id)');
+  for (const [p] of Object.entries(data.mkNotes ?? {})) if (!pids.has(p)) errors.push(`promises mkNotes: unknown party ${p}`);
+  for (const [p] of Object.entries(data.relatedStatements ?? {})) if (!pids.has(p)) errors.push(`promises relatedStatements: unknown party ${p}`);
+  // No counts, totals or scores in the data.
+  const keys = JSON.stringify(data).match(/"(count|counts|total|totals|score|scores)"\s*:/g);
+  if (keys) errors.push(`promises: no count, total or score keys (${[...new Set(keys)].join(' ')})`);
+  /** @type {[string, string][]} */
+  const urls = [];
+  urlsIn(data, 'promises', urls);
+  for (const [path, u] of urls) {
+    if (!/^https?:\/\/\S+$/.test(u)) errors.push(`${path}: not an http(s) URL (${u})`);
+    if (isCompilation(u)) errors.push(`${path}: a compilation piece is never a source (${u})`);
+  }
   return errors;
 }
 

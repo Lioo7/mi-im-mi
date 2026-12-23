@@ -6,7 +6,7 @@ import { loadData } from '../scripts/lib.mjs';
 import { S as HE } from '../site/js/strings.js';
 import { S as EN } from '../site/js/strings.en.js';
 
-const { parties, topics, meta, positions, results, changelog, scenarios, recommendations } = loadData();
+const { parties, topics, meta, positions, results, changelog, scenarios, recommendations, promises } = loadData();
 
 import { unquoted } from './text.mjs';
 
@@ -47,8 +47,18 @@ const partyTexts = (p) => [p.name, p.officialName, p.leader, p.seatNote, ...(p.c
 // Scenario source lines (#51): the outlet and the person, in each language (`en` holds the English twins).
 const sourceTexts = (pick) => (scenarios?.scenarios ?? []).flatMap((sc) => sc.sources.flatMap((x) => [pick(x).outlet, pick(x).by]
   .filter(Boolean).map((t) => [`scenario ${sc.id} source`, t])));
+// promises.json (#74): our own Hebrew (reasons, act lines and their source labels, MK notes, notes). Quotes, clause
+// texts, agreement titles and the related statements' exchange are verbatim and not ours.
+const promiseTexts = (d) => !d ? [] : [
+  ...d.items.flatMap((i) => [[`promise ${i.id} reason`, i.reason], [`promise ${i.id} kindDecided`, i.kindDecided], [`promise ${i.id} conflict`, i.conflict?.he],
+    ...i.evidence.filter((e) => e.he).map((e) => [`promise ${i.id} evidence`, e.he])]),
+  ...Object.entries(d.acts).flatMap(([id, a]) => [[`act ${id}`, a.he], ...a.sources.map((x) => [`act ${id} source`, x.label])]),
+  ...Object.entries(d.mkNotes).flatMap(([p, ns]) => ns.map((n) => [`mkNote ${p}`, n.he])),
+  ...Object.entries(d.relatedStatements).flatMap(([p, ss]) => ss.flatMap((x) => [[`related ${p}`, x.channel], [`related ${p}`, x.note]])),
+].filter(([, t]) => t);
 const TEXTS = {
   he: [
+    ...promiseTexts(promises),
     ...strings(HE).map((s) => ['strings.js', s]),
     ...topics.flatMap((t) => topicTexts(t).map((s) => [`topic ${t.id}`, s])),
     ...positions.map((p) => [`${p.partyId}|${p.topicId} summary`, p.summary]),

@@ -9,8 +9,9 @@ import { stringLiterals, unquoted, asciiGershayim } from './text.mjs';
 
 const HEBREW = /[א-ת]/;
 // Data keys that are not our Hebrew text: English twins, verbatim quotes (also the red-line quote, #49) and URLs.
-const SKIP = (k) => k === 'en' || /En$/.test(k) || /^quote/.test(k) || /^redLineQuote/.test(k) || /Url$/.test(k);
-const DATA_FILES = ['parties', 'topics', 'meta', 'positions', 'results', 'scenarios', 'recommendations', 'changelog'];
+// promises (#74): the clause `text` and the related statements' `exchange` are verbatim too.
+const SKIP = (k) => k === 'en' || /En$/.test(k) || /^quote/.test(k) || /^redLineQuote/.test(k) || /Url$/.test(k) || k === 'text' || k === 'exchange';
+const DATA_FILES = ['parties', 'topics', 'meta', 'positions', 'results', 'scenarios', 'recommendations', 'changelog', 'promises'];
 const src = (f) => readFileSync(new URL(`../site/js/${f}`, import.meta.url), 'utf8');
 
 test('no ";" in the Hebrew UI strings', () => {

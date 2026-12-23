@@ -2,9 +2,13 @@
 // Usage: node scripts/validate.mjs
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, MERGED, exists, readJson, loadData, validateParties, validateTopics, validatePositions, validateResults, validateScenarios, validateGovernment, validateRecommendations, validateEnglish, validateEvidence, validateDownload, DOWNLOAD_DIR, DOWNLOAD_FILES, DATA, CHANGELOG_FILE, validateChangelog, dataFingerprint, README_FILE, readmeFigures, validateReadme } from './lib.mjs';
+import { ROOT, MERGED, exists, readJson, loadData, validateParties, validateTopics, validatePositions, validateResults, validateScenarios, validateGovernment, validateRecommendations, validateEnglish, validateEvidence, validateDownload, DOWNLOAD_DIR, DOWNLOAD_FILES, DATA, CHANGELOG_FILE, validateChangelog, dataFingerprint, README_FILE, readmeFigures, validateReadme, validatePromises } from './lib.mjs';
 
-const { parties, topics, meta, positions, results, scenarios, recommendations } = loadData();
+const { parties, topics, meta, positions, results, scenarios, recommendations, promises } = loadData();
+// The promise tracker (#74): its clause texts are checked against the agreements' text layers where the research is
+// (research/agreements/, gitignored); elsewhere that one check is skipped, and said so below.
+const AGREEMENTS = join(ROOT, 'research', 'agreements');
+const agreementText = exists(AGREEMENTS) ? (/** @type {string} */ dir) => (exists(join(AGREEMENTS, dir, 'text.txt')) ? readFileSync(join(AGREEMENTS, dir, 'text.txt'), 'utf8') : null) : null;
 
 const errors = [
   ...validateParties(parties),
@@ -15,6 +19,7 @@ const errors = [
   ...validateGovernment(meta, scenarios, parties, results),
   ...validateRecommendations(meta, recommendations, parties, results),
   ...validateEnglish({ parties, meta, results, scenarios, recommendations }),
+  ...validatePromises(promises, { parties, scenarios, agreementText }),
   ...(() => {
     // The public evidence files, and research/merged.json where it exists, must match the live positions (#40).
     const ev = join(ROOT, 'docs', 'research', 'evidence');
@@ -46,4 +51,5 @@ if (errors.length) {
 }
 const nulls = positions.filter((p) => p.position === null).length;
 const red = positions.filter((p) => p.redLine).length;
+if (promises && !agreementText) console.log('· promises: the clause texts were not checked against the agreements (research/agreements/ is not here)');
 console.log(`✓ ${parties.length} parties, ${topics.length} topics, ${positions.length} positions (${nulls} null, ${red} red lines); mode=${meta.mode}; showSeats=${meta.showSeats}`);
