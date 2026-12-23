@@ -1,6 +1,12 @@
 {
-  "reviewed": "0974c4cb5b3d4d79771a071494737736b28f6a7432fed74dcc946736dc317052",
+  "reviewed": "53b70ffb9f835a860ef88d36d32f49f219cdebf2e6754215f78ddfc471080c16",
   "entries": [
+    {
+      "date": "2026-12-23",
+      "kind": "promises",
+      "he": "נוסף בכרטיס של כל מפלגה: הבטחות מלפני הבחירות מול המעשים המתועדים, נכון ל-23.12.2026, עם המקור והראיה לכל סימון.",
+      "en": "Added to each party's sheet: pre-election promises against the recorded acts, as of 23 Dec 2026, with the source and evidence for each label."
+    },
     {
       "date": "2026-12-15",
       "kind": "government",
