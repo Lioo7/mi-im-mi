@@ -31,6 +31,9 @@ const SHEETS = [
   ['pair', `#results?${ROLES}`, ['[data-act="pair-sheet"]']],
   // #57: Beyachad's sheet from the landing, with the government's note (results mode only).
   ['party-gov-note', '', ['#matrix .party-btn[data-id="together"]']],
+  // #74: the promise tracker (results mode, Hebrew; elsewhere not shown), with a labelled item's evidence open: the
+  // B-minority item, whose evidence has the seat source line, the government and the recorded vote.
+  ['party-promises', `#results?${ROLES}`, ['#matrix .party-btn[data-id="yisrael-beiteinu"]', '#sheet li.promise[data-id="J038"] details.promise-ev > summary']],
 ];
 // #71: page states scanned as rendered (details left as they are), after the clicks: the supporters/abstainers card
 // collapsed (members alone 61+), and the landing with "הציגו את כל N" expanded (results mode; elsewhere not shown).

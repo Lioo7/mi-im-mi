@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, statSync, w
 import { join } from 'node:path';
 import { ROOT, loadData, PRESIDENT_HE, PRESIDENT_EN } from './lib.mjs';
 import { sleep, waitFor as waitFor_, serve as serve_, siteHeaders, launchChrome, pageClient, SETTLE_JS } from './browser.mjs';
-import { redLineOwners, recommendationRows, sourceReply, groupRedLines, contextFor, presets, serializeState, parseState, ballotOrder, completions, parseLocation, stateKeysIn, selected, locationFor, closestTo, redLinesCrossed, dependence, neededCount, majorityMargin, investiture, coalitionGroups, analyze, peripheryClashes, pairSummary, matrixCell, addImpact, seatsByPosition, powerIndices, sameRoles, METHOD_ANCHORS } from '../site/js/compat.js';
+import { redLineOwners, recommendationRows, sourceReply, groupRedLines, contextFor, presets, serializeState, parseState, ballotOrder, completions, parseLocation, stateKeysIn, selected, locationFor, closestTo, redLinesCrossed, dependence, neededCount, majorityMargin, investiture, coalitionGroups, analyze, peripheryClashes, pairSummary, matrixCell, addImpact, seatsByPosition, powerIndices, sameRoles, METHOD_ANCHORS, promisesFor, promiseOrder } from '../site/js/compat.js';
 import { PROD_HOST } from '../site/js/stats.js';
 import { S } from '../site/js/strings.js';
 import { S as EN } from '../site/js/strings.en.js';
@@ -62,8 +62,8 @@ const serve = () => serve_(MODES[MODE]);
 // scratch copies are needed (a remote run tests the deployed mode). --only: a comma-separated list of SECTIONS.
 // --shots: save screenshots (otherwise only a failing first-load legal check saves one).
 const SECTIONS = ['views', 'legal', 'narrow', 'headers', 'files', 'interaction', 'closest', 'cells', 'fragment', 'entry', 'gov', 'en-views', 'en-interaction',
-  'pair', 'tasks', 'undo', 'layout', 'party-sheet', 'fit', 'nobreak', 'recs', 'load'];
-const LIGHT_SECTIONS = ['files', 'headers', 'entry', 'gov', 'views', 'en-views'];
+  'pair', 'tasks', 'undo', 'layout', 'promises', 'party-sheet', 'fit', 'nobreak', 'recs', 'load'];
+const LIGHT_SECTIONS = ['files', 'headers', 'entry', 'gov', 'views', 'en-views', 'promises'];
 const MODES = { results: { mode: 'results' }, polls: { mode: 'polls', showSeats: true }, hidden: { mode: 'polls', showSeats: false } };
 const args = process.argv.slice(2);
 const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
@@ -2825,6 +2825,191 @@ try {
     }
     await setSize(SIZES[0]);
     log('  ✓ phone layout at 360, 390 and 1280 (both languages)');
+  }
+
+  // The promise tracker (#74), in every party's sheet. Results mode, Hebrew: the items are exactly the party's in
+  // promises.json, in the one mechanical order (kind, then date, then id: never by status). The section's own text
+  // (headings, summaries, its lines: not the quotes, reasons, dates or evidence) has no digit at all, and no text node
+  // anywhere in it reads as a count ("N התחייבויות"). Every label has its evidence, visible once opened. The asymmetry
+  // sentence and the asOf date are shown. A party with no items gets one plain line (a fetch wrapper drops one party's
+  // items, a test fixture). The summary, the stacked source rows and every link (box or hit area) are 44px targets. No
+  // overflow at 360, nor at 360 with 125% text. English: one line, no fetch of promises.json, and its button opens the
+  // same sheet in Hebrew. The method group shows the same asymmetry sentence. Polls and hidden: no section, no fetch.
+  if (sec('promises')) {
+    const P = /** @type {{ asOf: string, items: { kind: string, date: string, id: string, party: string }[] }} */ (loadData().promises);
+    const T = S.promises;
+    const openSheetOf = async (id, query = '') => {
+      const btn = `document.querySelector('[data-act="party"][data-id="${id}"]')`;
+      if (!(await evaluate(`${btn} !== null`))) {
+        await go(`${baseUrl}#build${query ? `?${query}` : ''}`);
+        await waitFor(() => evaluate(`${btn} !== null`));
+      }
+      await evaluate(`${btn}.click()`);
+      await waitFor(() => evaluate("document.querySelector('#sheet').open && document.querySelector('#sheet .profile') !== null"));
+    };
+    const closeSheet = async () => {
+      await evaluate("document.querySelector('#sheet .sheet-close').click()");
+      await waitFor(() => evaluate("!document.querySelector('#sheet').open"));
+    };
+    const loaded = () => waitFor(() => evaluate("document.querySelector('#sheet .promises') !== null && !document.querySelector('#sheet .promises[data-pid]')"));
+    const allIds = posCtx.he.parties.map((p) => p.id);
+    const passed = allIds.filter((id) => posCtx.he.passed(id));
+    const SECTION_JS = `(() => {
+      const s = document.querySelector('#sheet .promises');
+      if (!s) return null;
+      const own = s.cloneNode(true);
+      own.querySelectorAll('blockquote, .promise-reason, .promise-none .muted, details.promise-ev, time, .promise-mk, .promise-related, .source').forEach((e) => e.remove());
+      const lis = [...s.querySelectorAll('li.promise')];
+      const h = (e) => Math.round(e.getBoundingClientRect().height);
+      return {
+        ids: lis.map((l) => l.dataset.id),
+        keys: lis.map((l) => [l.dataset.kind, l.dataset.date, l.dataset.id]),
+        heads: [...s.querySelectorAll('h3, h4, summary')].map((e) => e.textContent.trim()),
+        ownText: own.textContent.replace(/\\s+/g, ' ').trim(),
+        // Each text node on its own: textContent would glue a date ending one block ("10.12") to the next heading.
+        counts: (() => { const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT), out = [];
+          for (let n = w.nextNode(); n; n = w.nextNode()) if (/\\d+\\s*(הבטחות|התחייבויות|קוימו|הופרו)/.test(n.nodeValue)) out.push(n.nodeValue.trim().slice(0, 80));
+          return out; })(),
+        asym: s.querySelector('.promises-asym')?.textContent.trim() ?? null,
+        empty: s.querySelector('.promises-empty')?.textContent.trim() ?? null,
+        time: s.querySelector('.promises-asof time') ? [s.querySelector('.promises-asof time').getAttribute('datetime'), s.querySelector('.promises-asof time').textContent] : null,
+        items: lis.map((l) => ({ id: l.dataset.id,
+          quote: (l.querySelector('blockquote .q-text')?.textContent.trim().length ?? 0) > 2,
+          by: (l.querySelector('.q-by')?.textContent.trim() ?? '') !== '',
+          src: /^https?:/.test(l.querySelector(':scope > .source a')?.getAttribute('href') ?? ''),
+          label: !!l.querySelector('.tag-status'),
+          none: !!l.querySelector('.tag-none') && (l.querySelector('.promise-none .promise-reason')?.textContent.trim() ?? '') !== '',
+          ev: !!l.querySelector('details.promise-ev') })),
+        summaryH: [...s.querySelectorAll('details.promise-ev > summary')].map(h),
+        rowH: [...s.querySelectorAll('.ev-sources > li')].filter((e) => e.getBoundingClientRect().height > 0).map(h),
+        // Every visible link's target: its own box, or its ::after hit area (.source a::after and the like), at least 44px.
+        smallLinks: [...s.querySelectorAll('a')].filter((a) => a.getBoundingClientRect().height > 0).map((a) => {
+          const af = getComputedStyle(a, '::after');
+          const area = af.content !== 'none' && af.position === 'absolute' ? parseFloat(af.height) || 0 : 0;
+          return [a.textContent.trim().slice(0, 30), Math.round(Math.max(h(a), area))];
+        }).filter(([, x]) => x < 44),
+      };
+    })()`;
+    // Opens every labelled item's evidence and reports what shows in it.
+    const EVIDENCE_JS = `[...document.querySelectorAll('#sheet li.promise')].filter((l) => l.querySelector('.tag-status')).map((l) => {
+      const d = l.querySelector('details.promise-ev');
+      if (!d) return { id: l.dataset.id, details: false };
+      d.open = true;
+      const shown = (e) => e.getBoundingClientRect().height > 0;
+      return { id: l.dataset.id, details: true, blocks: [...d.querySelectorAll('.ev')].filter(shown).length,
+        links: [...d.querySelectorAll('.ev a')].filter((a) => /^https?:/.test(a.getAttribute('href') ?? '') && shown(a)).length };
+    })`;
+    if (RESULTS && P) {
+      for (const size of SIZES) {
+        step(`promises-he-${size.tag}`);
+        await setSize(size);
+        siteRequests = [];
+        await go(`${baseUrl}#results?m=${passed.join(',')}`);
+        await waitFor(() => evaluate("document.querySelector('.party-btn') !== null"));
+        for (const id of allIds) {
+          await openSheetOf(id);
+          await loaded();
+          const got = await evaluate(SECTION_JS);
+          const want = promisesFor(P, id).flatMap((g) => g.items.map((i) => i.id));
+          const at = `[${current}] ${id}`;
+          if (!got) { errors.push(`${at}: no promises section`); await closeSheet(); continue; }
+          if (JSON.stringify(got.ids) !== JSON.stringify(want)) errors.push(`${at}: items ${got.ids.join(',')}, want every verified item in the mechanical order ${want.join(',')}`);
+          const sorted = [...got.keys].sort((a, b) => promiseOrder({ kind: a[0], date: a[1], id: a[2] }, { kind: b[0], date: b[1], id: b[2] }));
+          if (JSON.stringify(sorted) !== JSON.stringify(got.keys)) errors.push(`${at}: not in the order kind, then date, then id`);
+          if (want.length) {
+            if (got.asym !== T.asymmetry) errors.push(`${at}: the asymmetry sentence: ${got.asym}`);
+            if (!got.time || got.time[0] !== P.asOf || got.time[1] !== S.fmtDate(P.asOf)) errors.push(`${at}: the asOf date: ${JSON.stringify(got.time)}, want ${P.asOf} shown as ${S.fmtDate(P.asOf)}`);
+          } else if (got.empty !== T.none(posCtx.he.byId.get(id).name)) errors.push(`${at}: no items, want the one plain line, got ${got.empty}`);
+          const numbered = got.heads.filter((x) => /\d/.test(x));
+          if (numbered.length) errors.push(`${at}: a heading or summary has a number: ${numbered.join(' | ')}`);
+          if (/\d/.test(got.ownText)) errors.push(`${at}: the section's own text has a number: ${got.ownText.slice(0, 160)}`);
+          if (got.counts.length) errors.push(`${at}: a count in the section: ${got.counts.join(' | ')}`);
+          for (const it of got.items) {
+            if (!it.quote || !it.by || !it.src) errors.push(`${at} ${it.id}: needs the quote, the speaker and date line, and the source link: ${JSON.stringify(it)}`);
+            if (!it.label && !it.none) errors.push(`${at} ${it.id}: no label, so it needs the no-label tag and its reason`);
+            if (it.label && !it.ev) errors.push(`${at} ${it.id}: a label with no evidence disclosure`);
+          }
+          for (const e of await evaluate(EVIDENCE_JS)) if (!e.details || !e.blocks || !e.links) errors.push(`${at} ${e.id}: the label's evidence is not visible when opened: ${JSON.stringify(e)}`);
+          const open = await evaluate(SECTION_JS);
+          if (open.summaryH.some((x) => x < 44)) errors.push(`${at}: an evidence summary under 44px: ${open.summaryH.join(',')}`);
+          if (open.rowH.some((x) => x < 44)) errors.push(`${at}: a stacked source row under 44px: ${open.rowH.join(',')}`);
+          if (open.smallLinks.length) errors.push(`${at}: links with a target under 44px: ${JSON.stringify(open.smallLinks)}`);
+          await closeSheet();
+        }
+        const fetched = siteRequests.filter((p) => p.endsWith('/data/promises.json')).length;
+        if (fetched !== 1) errors.push(`[${current}] promises.json fetched ${fetched} times over all the sheets, want once`);
+        siteRequests = null;
+      }
+      // The one plain line: a party with no verified items (its items dropped from the response, a test fixture).
+      step('promises-empty');
+      await setSize(SIZES[0]);
+      await go(`${baseUrl}#results?m=${passed.join(',')}`);
+      await waitFor(() => evaluate("document.querySelector('.party-btn') !== null"));
+      await evaluate(`(() => { const f = window.fetch; window.fetch = (u, ...a) => (String(u).endsWith('data/promises.json')
+        ? f(u, ...a).then((r) => r.json()).then((d) => { d.items = d.items.filter((i) => i.party !== 'likud'); return new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } }); })
+        : f(u, ...a)); return true; })()`);
+      await openSheetOf('likud');
+      await loaded();
+      const empty = await evaluate(SECTION_JS);
+      if (!empty || empty.empty !== T.none(posCtx.he.byId.get('likud').name) || empty.ids.length || empty.heads.length !== 1) errors.push(`[${current}] a party with no items: want the title and one plain line, got ${JSON.stringify(empty && { empty: empty.empty, ids: empty.ids, heads: empty.heads })}`);
+      await closeSheet();
+      // Fit: the longest list with every disclosure open, at 360 and at 360 with 125% text, in both languages.
+      for (const l of ['he', 'en']) for (const pct of [100, 125]) {
+        step(`promises-fit-${l}-360-${pct}`);
+        await c.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 740, deviceScaleFactor: 2, mobile: true });
+        await go(`${baseUrl}#results?m=${passed.join(',')}${l === 'en' ? '&l=en' : ''}`);
+        await waitFor(() => evaluate("document.querySelector('.party-btn') !== null"));
+        await evaluate(ENLARGE(pct));
+        await openSheetOf('yisrael-beiteinu', l === 'en' ? 'l=en' : '');
+        if (l === 'he') await loaded();
+        await evaluate("document.querySelectorAll('#sheet details').forEach((d) => { d.open = true; }), true");
+        await settle(200);
+        const fit = await evaluate("JSON.stringify({ iw: innerWidth, sw: screen.width, doc: document.documentElement.scrollWidth, sheetW: document.querySelector('#sheet').scrollWidth, sheetC: document.querySelector('#sheet').clientWidth })");
+        const f = JSON.parse(fit);
+        if (f.iw > f.sw || f.doc > f.iw + 1 || f.sheetW > f.sheetC + 1) errors.push(`[${current}] the sheet with the promises open overflows: ${fit}`);
+        await evaluate(ENLARGE(100));
+        await closeSheet();
+      }
+      await setSize(SIZES[0]);
+      // English: the one line and no fetch. Its button opens the same sheet in Hebrew, with the section.
+      step('promises-en');
+      siteRequests = [];
+      await go(`${baseUrl}#results?m=${passed.join(',')}&l=en`);
+      await waitFor(() => evaluate("document.querySelector('.party-btn') !== null"));
+      await openSheetOf('yisrael-beiteinu', 'l=en');
+      const en = await evaluate("JSON.stringify({ sec: !!document.querySelector('#sheet .promises'), line: document.querySelector('#sheet .promises-en')?.textContent.replace(/\\s+/g, ' ').trim() ?? null, btnH: Math.round(document.querySelector('#sheet [data-act=\"promises-he\"]')?.getBoundingClientRect().height ?? 0) })");
+      const e = JSON.parse(en);
+      if (e.sec || e.line !== `${EN.promises.heOnly} ${EN.promises.heLink}`) errors.push(`[${current}] the English sheet: want only the line "${EN.promises.heOnly} ${EN.promises.heLink}", got ${en}`);
+      if (e.btnH < 44) errors.push(`[${current}] the English sheet: the Hebrew button is ${e.btnH}px high, want 44`);
+      if (siteRequests.some((p) => p.endsWith('/data/promises.json'))) errors.push(`[${current}] English: promises.json was fetched`);
+      await evaluate("document.querySelector('#sheet [data-act=\"promises-he\"]').click()");
+      await waitFor(() => evaluate("document.documentElement.lang === 'he' && document.querySelector('#sheet').open && document.querySelector('#sheet .promises') !== null && !document.querySelector('#sheet .promises[data-pid]')"), 5000).catch(() => {});
+      const he = await evaluate("JSON.stringify({ lang: document.documentElement.lang, hash: location.hash, open: document.querySelector('#sheet').open, h2: document.querySelector('#sheet h2')?.textContent, items: document.querySelectorAll('#sheet li.promise').length })");
+      const hh = JSON.parse(he);
+      const ybItems = promisesFor(P, 'yisrael-beiteinu').flatMap((g) => g.items).length;
+      if (hh.lang !== 'he' || !hh.open || hh.h2 !== posCtx.he.byId.get('yisrael-beiteinu').name || hh.items !== ybItems || /l=en/.test(hh.hash)) errors.push(`[${current}] the Hebrew button: want the same sheet in Hebrew with its ${ybItems} items, got ${he}`);
+      siteRequests = null;
+      // The method page's group: the same asymmetry sentence and the rules' anchor, opened by #promises-rule.
+      step('promises-method');
+      await go(`${baseUrl}#promises-rule`);
+      await waitFor(() => evaluate("document.querySelector('#method #promises') !== null"));
+      const m = await evaluate("JSON.stringify({ open: document.querySelector('#method #promises')?.open, asym: document.querySelector('#method #promises .note')?.textContent.trim(), rule: !!document.querySelector('#method #promises #promises-rule') })");
+      const mm = JSON.parse(m);
+      if (!mm.open || mm.asym !== T.asymmetry || !mm.rule) errors.push(`[${current}] the method page's promises group: ${m}`);
+    } else {
+      step('promises-none');
+      await setSize(SIZES[0]);
+      siteRequests = [];
+      await go(`${baseUrl}#build`);
+      await waitFor(() => evaluate(`document.querySelector('[data-act="party"]') !== null`));
+      await openSheetOf(allIds[0]);
+      if (await evaluate("!!document.querySelector('#sheet .promises, #sheet .promises-en')")) errors.push(`[${current}] ${MODE} mode: the promises section must not show`);
+      if (siteRequests.some((p) => p.endsWith('/data/promises.json'))) errors.push(`[${current}] ${MODE} mode: promises.json was fetched`);
+      await go(`${baseUrl}#method`);
+      await waitFor(() => evaluate("document.querySelector('#method .mgroup') !== null"));
+      if (await evaluate("!!document.querySelector('#method #promises')")) errors.push(`[${current}] ${MODE} mode: the method page must not have the promises group`);
+      siteRequests = null;
+    }
   }
 
   // Party sheet (#30): the sticky bar and its 44px close button stay fully inside the visible viewport at rest, mid-
