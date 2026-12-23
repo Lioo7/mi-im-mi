@@ -1,31 +1,53 @@
-/* The promise tracker (#74): loaded with js/promises.js on the first party sheet or the method page, never with the
-   first screen (app.js fills the section only once this file has loaded). One neutral style for every label: the
-   severity colors encode distance only. Each label is text, never color alone. */
-/* The placeholder (app.css: .promises.is-loading, 152px = the 120px it reserved plus this frame) needs no rule from here:
-   the first screen's stylesheet is a few hundred bytes from a third network round trip on a slow connection. */
-.promises { margin-block-start: 20px; border-block-start: 1px solid var(--line); padding-block-start: 12px; }
-.promises-asym { margin-block: 8px 4px; }
-.promise-kind { margin-block: 18px 4px; font-size: 1rem; }
+/* The promise tracker (#74): loaded with js/promises.js when its page (#tracker) or the method page opens, never with
+   the first screen. The labels have one neutral color (the severity colors encode distance only): each is told apart
+   by its text, its icon and its frame, also in grayscale. */
+.promises-asym { margin-block: 8px 12px; }
+#tracker > .seat-src { font-size: .85rem; color: var(--muted); }
 .promise-list { list-style: none; margin: 0; padding: 0; }
-.promise { border-block-start: 1px solid var(--line); padding-block: 10px; }
+.promise { border-block-start: 1px solid var(--line); padding-block: 14px; }
 .promise:first-child { border-block-start: 0; }
-.promise-status, .promise-none { margin-block: 6px; }
-.tag-status { background: var(--card); color: var(--fg); border: 1px solid var(--fg); font-weight: 600; }
-.tag-none { background: transparent; color: var(--muted); border: 1px dashed var(--muted); }
+.promise-party { margin-block: 0 4px; font-size: 1.05rem; }
+.promise-context { margin-block: 0 4px; }
+.promise-status { margin-block: 6px; }
+.promise-reason { margin-block: 6px; }
+
+.tag-status { font-size: .85rem; font-weight: 700; padding: 2px 10px; background: transparent; color: var(--fg); border: 2px solid transparent; }
+.st-icon { font-weight: 700; }
+.st-kept { border-color: var(--fg); }
+.st-broken { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.st-disputed { border-style: dashed; border-color: var(--fg); }
+.st-unknown { background: var(--chip); }
+.st-pending, .st-passed { border-radius: 0; border-block-end-color: var(--fg); padding-inline: 4px; }
+
+/* The two pickers share a row where both fit (not at 360px with 125% text). */
+.tracker-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: 4px 12px; margin-block: 8px; }
+.tracker-labels { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 8px; }
+.tracker-label { min-block-size: 44px; padding: 6px 13px; border-radius: 10px; border: 1px solid var(--muted); background: var(--card); color: var(--fg); font: inherit; cursor: pointer; }
+.tracker-label[aria-pressed="true"] { border: 3px solid var(--fg); padding: 4px 11px; font-weight: 700; }
+.tracker-pick { margin-block: 0 4px; min-inline-size: 0; }
+.tracker-pick select { inline-size: 100%; }
+.tracker-clear { justify-self: start; }
+.tracker-clear:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+@media (min-width: 640px) {
+  .tracker-filters { grid-template-columns: 1fr 1fr auto; align-items: end; }
+}
+.tracker-more { margin-block: 12px; }
+
 details.promise-ev > summary { cursor: pointer; font-weight: 600; color: var(--accent); padding-block: 10px; min-block-size: 44px; box-sizing: border-box; }
-.promise-ev-body { padding-inline-start: 10px; border-inline-start: 3px solid var(--line); }
-.promise-ev-body > p, .ev { margin-block: 8px; }
-.ev blockquote { margin-block: 4px; }
-/* Stacked source links: each row is a 44px target, so the links' 48px hit areas (.source a::after) don't overlap. */
-.ev-sources { list-style: none; margin: 4px 0; padding: 0; }
-.ev-sources > li { min-block-size: 44px; }
-/* The section's other links (the asOf line's "how", the results source line before a seat figure) get the same 48px
-   hit area. Their lines are padded so the area stays clear of the summary and the neighbouring rows. */
-.promises-asof, .promise-ev-body > .seat-src { padding-block: 14px; margin-block: 0; }
-.promises-asof a, .promise-ev-body > .seat-src a { position: relative; }
-.promises-asof a::after, .promise-ev-body > .seat-src a::after { content: ''; position: absolute; inset-block: calc(50% - 24px); inset-inline: -6px; }
-.promise-mk { padding-inline-start: 18px; }
+.promise-ev-body { list-style: none; margin: 0; padding: 0; padding-inline-start: 10px; border-inline-start: 3px solid var(--line); }
+.ev { margin-block: 8px; }
+.ev > p { margin-block: 4px; }
+/* Each source row is a 44px target, so the links' 48px hit areas (.source a::after) don't overlap. */
+.ev > .source { min-block-size: 44px; }
+/* The top's links get the same 48px hit area, their lines padded so it stays clear of the neighbours. */
+.promises-asof, #tracker > .seat-src { padding-block: 14px; margin-block: 0; }
+.promises-asof a, #tracker > .seat-src a { position: relative; }
+.promises-asof a::after, #tracker > .seat-src a::after { content: ''; position: absolute; inset-block: calc(50% - 24px); inset-inline: -6px; }
+.tracker-notes { border-block-start: 1px solid var(--line); margin-block-start: 20px; }
+.tracker-notes h2 { font-size: 1.15rem; margin-block: 16px 4px; }
+.tracker-notes h3 { font-size: 1rem; margin-block: 12px 4px; }
+.promise-mk { margin: 0; padding-inline-start: 18px; }
 .promise-mk > li { margin-block: 6px; }
 .promise-related { margin-block: 8px; }
 .promise-labels { list-style: none; padding-inline-start: 0; }
-.promise-labels > li { margin-block: 6px; }
+.promise-labels > li { margin-block: 8px; }

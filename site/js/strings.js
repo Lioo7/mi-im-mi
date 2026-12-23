@@ -50,6 +50,9 @@ export const S = {
     closestLine: 'בחרו מפלגה וראו קואליציות של רוב שכוללות אותה. ראשונות: אלה שבהן נחצים פחות מהקווים האדומים שלה, ואם יש שוויון, אלה עם פחות נושאים בסתירה חזיתית איתה.',
     pair: 'השוו שתי מפלגות',
     pairLine: (n) => `העמדות המוצהרות של שתי מפלגות זו לצד זו ${inTopics(n)}, עם מקור לכל עמדה.`,
+    // The promise tracker's page (#74, results mode).
+    tracker: 'הבטחות מול מעשים',
+    trackerLine: 'מה המפלגות הבטיחו לפני הבחירות, ומה ידוע שקרה מאז, עם מקור לכל הבטחה.',
   },
   sourceMix: (n, p, s, r) => `${n} עמדות מתועדות: ${p} לפי מצע, ${s} לפי הצהרות, ${r} לפי רקורד.`,
   // Hours: CEC FAQ (gov.il): most stations 07:00–22:00; small localities, hospitals, prisons and care homes 08:00–20:00.
@@ -73,6 +76,7 @@ export const S = {
   gov: {
     title: (n, date) => `ממשלת ישראל ה-${n}, הושבעה ב-${date}`,
     own: 'בנו קואליציה משלכם',
+    tracker: 'הבטחות מול מעשים',
     startFrom: (date) => `התחילו מהממשלה שהושבעה ב-${date}`,
     computed: (f, a, n) => `לפי המנדטים של הרשימות כפי שנבחרו: ${f} בעד, ${a} נגד, ${n} נמנעים.`,
     actual: (date, f, a, n, x) => `בהצבעת האמון בכנסת, ${date}: ${f} בעד, ${a} נגד, ${n} נמנעו, ${x === 1 ? '1 לא נכח' : `${x} לא נכחו`}.`,
@@ -698,14 +702,15 @@ export const S = {
     notAdvice: 'לא המלצת הצבעה',
   },
 
-  // The promise tracker (#74), in the party sheet (results mode) and on the method page. No counts anywhere.
+  // The promise tracker (#74): its page and the party sheet's link to it (results mode). No counts anywhere.
   promises: {
     title: 'הבטחות מול מעשים',
     loading: 'טוען את ההבטחות…',
-    loadError: 'לא הצלחנו לטעון את ההבטחות. סגרו את הכרטיס ופתחו אותו שוב.',
+    loadError: 'לא הצלחנו לטעון את ההבטחות. רעננו את העמוד ונסו שוב.',
+    ofParty: 'הבטחות מול מעשים',
     // The English page's one line until the English version is approved (unused in Hebrew).
     heOnly: 'הבטחות מול מעשים: בעברית בלבד בינתיים.',
-    heLink: 'לכרטיס בעברית',
+    heLink: 'לעמוד בעברית',
   },
 
   // Quote attribution (links.js): where a quote was published, by source host.

@@ -60,6 +60,8 @@ export const S = {
     closestLine: 'Pick a party to see majority coalitions that include it. Listed first: those that cross fewer of its red lines, and on a tie, those with fewer topics in head-on clash with it.',
     pair: 'Compare two parties',
     pairLine: (n) => `Two parties' stated positions side by side ${inTopics(n)}, with a source for each.`,
+    tracker: 'Promises and actions',
+    trackerLine: 'What the parties promised before the election, and what is known to have happened since, with a source for each promise.',
   },
   sourceMix: (n, p, s, r) => `${n} documented positions: ${p} from platforms, ${s} from statements, ${r} from the record.`,
   voterInfo: 'Election day: Tuesday, 27 Oct · Most polling stations are open 7:00–22:00 ·',
@@ -80,7 +82,9 @@ export const S = {
   // The government in office (#57, results mode): shown whenever the roles match it exactly. Dates come formatted.
   gov: {
     title: (n, date) => `Israel's ${n}th government, sworn in on ${date}`,
-    own: 'Build your own coalition',
+    // Short, both of them: at 375px with larger text they stay on one line, so the CEC source stays on the first screen.
+    own: 'Build your own',
+    tracker: 'Promises',
     startFrom: (date) => `Start from the government sworn in on ${date}`,
     computed: (f, a, n) => `By the seats of the lists as elected: ${f} for, ${a} against, ${n} abstaining.`,
     actual: (date, f, a, n, x) => `In the Knesset confidence vote, ${date}: ${f} for, ${a} against, ${n} abstained, ${x} absent.`,
@@ -662,13 +666,14 @@ export const S = {
     notAdvice: 'Not a voting recommendation',
   },
 
-  // The promise tracker (#74). Until the English version is approved, the English sheet shows heOnly and heLink only.
+  // The promise tracker (#74). Until the English version is approved, the English page shows heOnly and heLink only.
   promises: {
     title: 'Promises and actions',
     loading: 'Loading the promises…',
-    loadError: 'The promises could not be loaded. Close the sheet and open it again.',
+    loadError: 'The promises could not be loaded. Reload the page and try again.',
+    ofParty: 'Promises',
     heOnly: 'Promises and actions: in Hebrew only for now.',
-    heLink: 'Open this sheet in Hebrew',
+    heLink: 'Open this page in Hebrew',
   },
 
   links: {

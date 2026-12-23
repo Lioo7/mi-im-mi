@@ -55,11 +55,16 @@ export function keepWhole(text, names = []) {
 
 /**
  * Plain text with each {party:<id>} and {topic:<id>} token replaced by `resolve(kind, id)` (the changelog's entries).
+ * After ל, ב or כ a party name loses its article, as Hebrew writes it (ל + הדמוקרטים = לדמוקרטים). Every party name
+ * that starts with ה starts with the article.
  * @param {string} text
  * @param {(kind: 'party' | 'topic', id: string) => string} resolve
  * @returns {string}
  */
-export const fillTokens = (text, resolve) => text.replace(/\{(party|topic):([^}]*)\}/g, (_, k, id) => resolve(k, id));
+export const fillTokens = (text, resolve) => text.replace(/([לבכ]?)\{(party|topic):([^}]*)\}/g, (_, pre, k, id) => {
+  const v = resolve(k, id);
+  return pre + (pre && k === 'party' && v.startsWith('ה') ? v.slice(1) : v);
+});
 
 // Segments joined by " · ", each one kept whole, so a line breaks only between them (#35: larger text, polls' ≈).
 /**

@@ -158,6 +158,8 @@ blockquote { margin: .4em 0 .6em; padding-inline-start: 12px; border-inline-star
 .sheet::backdrop { background: rgba(20, 22, 28, .45); }
 .sheet-inner { padding: 8px var(--gutter) calc(24px + env(safe-area-inset-bottom)); }
 .sheet h2 { margin-block-start: 0; }
+.party-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-block-end: 8px; }
+.party-head h2 { margin-block-end: 0; }
 /* Sticky bar on every sheet: back (when there is one) at the start, close at the end. */
 .sheet-head { position: sticky; inset-block-start: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding-block: 6px; padding-inline: 8px; background: var(--card); border-block-end: 1px solid var(--line); }
 .sheet-back { display: inline-flex; align-items: center; gap: 2px; text-align: start; padding-inline: 4px 8px; font-size: .95rem; min-inline-size: 0; }
@@ -604,7 +606,7 @@ details.periphery-details[open] > summary { margin-block-end: .6em; }
 details.start-from { margin-block: 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; }
 details.start-from > summary { cursor: pointer; font-weight: 600; color: var(--accent); padding-block: 11px; }
 details.start-from[open] { padding-block-end: 10px; }
-.tasks + #source-mix { margin-block-start: 16px; }
+#task-tracker { margin-block: 16px; }
 
 /* The words behind a 🚩 (#49): set off from the summary by the red-line color at the inline start, plus a label. */
 .redline-ev { border-inline-start: 3px solid var(--clash-fg); padding-inline-start: 10px; margin-block: 6px 10px; }
@@ -617,7 +619,7 @@ details.start-from[open] { padding-block-end: 10px; }
 .gov-head { margin-block-start: 10px; }
 .gov-title { margin: 0; font-size: 1.05rem; font-weight: 700; }
 .gov-src { margin: 2px 0 0; font-size: .85rem; color: var(--muted); }
-.gov-own { margin: 8px 0 0; }
+.gov-own { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .gov-notes .gov-note { margin-block: 8px 0; }
 .gov-note .gov-src { display: inline; margin: 0; font-size: .8rem; font-weight: 400; }
 .gov-vote { margin-block: 6px 10px; }
@@ -625,4 +627,3 @@ details.start-from[open] { padding-block-end: 10px; }
 .gov-start { margin-block: 0 12px; }
 .gov-start .preset { inline-size: 100%; text-align: start; }
 
-.promises.is-loading { min-block-size: 152px; }

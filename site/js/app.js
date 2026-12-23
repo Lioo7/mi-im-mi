@@ -95,8 +95,9 @@ function applyState(next) {
 // A bare address with no coalition stays bare.
 function writeUrl() {
   const rest = C.selected(state).length || location.hash || lang !== 'he'
-    ? C.locationFor(ctx, state, routeToken, location.search, lang, routeToken === 'pair' ? pair : []) : location.search;
-  history.replaceState(null, '', location.pathname + rest);
+    ? C.locationFor(ctx, state, routeToken, location.search, lang, routeToken === 'pair' ? pair : [], routeToken === 'tracker' ? C.trackerParams(tracker) : '') : location.search;
+  // The tracker's entry keeps how many items are shown (#74), for a later Back.
+  history.replaceState(routeToken === 'tracker' ? { shown: trackerShown } : null, '', location.pathname + rest);
 }
 
 // Every state change clears the undo line; the three changes that offer undo pass the new one (undoFor()).
@@ -171,6 +172,7 @@ function renderHeader() {
   $('#source-mix').textContent = S.sourceMix(placed.filter((p) => p.position != null).length, n('platform'), n('statement'), n('record'));
   $('#skip').textContent = S.skip;
   $('#method-back').textContent = S.nav.backFromMethod;
+  $('#tracker-back').textContent = S.nav.backFromMethod;
 }
 
 function renderFooter() {
@@ -476,7 +478,7 @@ function govHeader() {
   return `<div class="gov-head">
     <p class="gov-title">${esc(S.gov.title(g.number, fmtDate(g.swornIn)))}</p>
     <p class="gov-src">${govSources(g.sources)}</p>
-    <p class="gov-own"><button type="button" class="btn btn-small" data-act="own" data-key="gov-own">${esc(S.gov.own)}</button></p>
+    <p class="gov-own"><button type="button" class="btn btn-small" data-act="own" data-key="gov-own">${esc(S.gov.own)}</button> <a class="btn btn-small btn-ghost" href="#tracker" data-key="gov-tracker">${esc(S.gov.tracker)}</a></p>
   </div>`;
 }
 const govNotes = () => `<div class="gov-notes">${(gov().notes ?? []).map(govNote).join('')}</div>`;
@@ -563,6 +565,11 @@ function renderTasks() {
         <p class="task-line" id="task-pair-line">${esc(H.pairLine(n))}</p>
       </li>
     </ul>`;
+  // The promise tracker's card (#74, results mode), under the three: they stay on a small phone's first screen (#26).
+  $('#task-tracker').hidden = !isResults();
+  $('#task-tracker').innerHTML = isResults() ? `
+    <a class="task-go" href="#tracker" data-key="home-tracker" aria-describedby="task-tracker-line"><span class="task-title">${esc(H.tracker)}</span>${CHEV_FWD}</a>
+    <p class="task-line" id="task-tracker-line">${esc(H.trackerLine)}</p>` : '';
 }
 
 // Card 1 jumps within the page: the site's in-page jump mark "↓" (as in "↓ … עם חברות הקואליציה"), not a chevron,
@@ -1600,10 +1607,10 @@ function refreshClosest(key) {
   d.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus();
 }
 
-// The promise tracker (#74, results mode): js/promises.js, its Hebrew strings and css/promises.css load only with the
-// first Hebrew party sheet (and data/promises.json), or before the method page. Each loads once per page load (the
-// promises are kept, and reset only after a failure). English: one line in the sheet, and the method group's strings
-// (js/strings.promises.en.js) load only for an English method page.
+// The promise tracker (#74, results mode): js/promises.js, its Hebrew strings and css/promises.css load only when its
+// page (#tracker, with data/promises.json) or the method page opens. Each loads once per page load (the promises are
+// kept, and a failure is retried on the next visit). English: the page has one line and loads nothing, and the method
+// group's strings (js/strings.promises.en.js) load only for an English method page.
 let promisesMod = null;
 let promisesModFailed = false;
 let promisesModLoad = null;
@@ -1619,7 +1626,7 @@ function loadPromisesCss() {
 }
 function loadPromisesModule() {
   promisesModLoad ??= Promise.all([import('./promises.js'), loadPromisesCss()]).then(([m]) => {
-    m.init({ S: () => S, bidi, fillTokens, fmtDate, name, party, isResults, quoteHtml, seatSourceLine, govSources });
+    m.init({ S: () => S, bidi, fillTokens, fmtDate, name, party, parties: () => ctx.parties, topics: () => ctx.topics, quoteHtml, seatSourceLine });
     promisesMod = m;
     renderMethod();
     return m;
@@ -1642,6 +1649,18 @@ function loadPromisesEn() {
   });
   return promisesEnLoad;
 }
+let promisesData = null;
+let promisesDataLoad = null;
+function loadPromisesData() {
+  promisesDataLoad ??= fetch('data/promises.json').then((r) => {
+    if (!r.ok) throw new Error(`promises: ${r.status}`);
+    return r.json();
+  }).then((d) => { promisesData = d; }).catch((err) => {
+    promisesDataLoad = null;
+    throw err;
+  });
+  return promisesDataLoad;
+}
 // The method group can render in language l: the module, and for English its strings.
 const promisesReady = (l = lang) => Boolean(promisesMod) && (l !== 'en' || promisesEnReady);
 // The language the next route renders in: a full link brings its own, a nav link keeps the current one.
@@ -1649,66 +1668,87 @@ function routeLang() {
   const loc = C.parseLocation(location, passedIds(), ctx.parties.map((p) => p.id));
   return { loc, l: loc.hasParams ? loc.lang : lang };
 }
-function needsPromisesModule(l) {
+// The page the address names needs files that are not here yet. The route waits for them, so nothing shifts.
+function needsPromises(l) {
   if (!isResults() || promisesModFailed) return false;
   const { loc, l: next } = routeLang();
+  if (loc.route === 'tracker') return (l ?? next) === 'he' && !(promisesMod && promisesData);
   if (promisesReady(l ?? next)) return false;
   return loc.route === 'method' || C.METHOD_ANCHORS.includes(loc.route);
 }
-const awaitPromisesModule = (l = routeLang().l) => Promise.all([loadPromisesModule(), ...(l === 'en' ? [loadPromisesEn()] : [])])
+const awaitPromises = (l = routeLang().l) => Promise.all([loadPromisesModule(),
+  ...(routeLang().loc.route === 'tracker' ? [loadPromisesData()] : l === 'en' ? [loadPromisesEn()] : [])])
   .catch((err) => { console.error(err); promisesModFailed = true; renderMethod(); });
-let promisesData = null;
-let promisesLoad = null;
-function loadPromises() {
-  promisesLoad ??= Promise.all([loadPromisesModule(), fetch('data/promises.json').then((r) => {
-    if (!r.ok) throw new Error(`promises: ${r.status}`);
-    return r.json();
-  })]).then(([, d]) => {
-    promisesData = d;
-    const sec = $('#sheet .promises[data-pid]');
-    if (sec) sec.outerHTML = promisesMod.sectionHtml(sec.dataset.pid, d);
-  }).catch((err) => {
-    console.error(err);
-    promisesLoad = null;
-    const sec = $('#sheet .promises[data-pid]');
-    if (sec) { sec.removeAttribute('aria-busy'); sec.querySelector('.promises-wait').textContent = S.promises.loadError; }
-  });
+
+// ---------- the tracker's page (#74) ----------
+// Its filter (in the fragment) and how many items are shown (kept on the history entry, so Back shows as many).
+let tracker = { party: null, label: null, topic: null };
+let trackerShown = C.PROMISES_PAGE;
+const trackerHref = (pid) => `#tracker?party=${pid}${lang === 'he' ? '' : `&l=${lang}`}`;
+
+function renderTracker() {
+  const T = S.promises;
+  const page = lang !== 'he' ? `<p class="promises-en note note-soft">${esc(T.heOnly)} <button type="button" class="link-btn" data-act="tracker-he" data-key="tracker-he">${esc(T.heLink)}</button></p>`
+    : `<p class="empty">${esc(T.loadError)}</p>`;
+  $('#tracker').innerHTML = lang === 'he' && promisesMod && promisesData ? promisesMod.trackerHtml(promisesData, tracker, trackerShown)
+    : `<h1 class="page-title" id="tracker-title" tabindex="-1">${esc(T.title)}</h1>${page}`;
 }
 
-function promisesSection(pid) {
-  if (!isResults()) return '';
-  const T = S.promises;
-  if (lang !== 'he') return `<p class="promises-en note note-soft">${esc(T.heOnly)} <button type="button" class="link-btn" data-act="promises-he" data-id="${pid}" data-key="promises-he">${esc(T.heLink)}</button></p>`;
-  if (promisesData && promisesMod) return promisesMod.sectionHtml(pid, promisesData);
-  loadPromises();
-  return `<section class="promises is-loading" data-pid="${pid}" aria-busy="true" aria-labelledby="promises-h">
-    <h3 id="promises-h">${esc(T.title)}</h3><p class="muted small promises-wait">${esc(T.loading)}</p></section>`;
+// A new filter starts from the top of the list, and replaces the address: one Back leaves the page.
+function setTracker(next) {
+  tracker = { ...tracker, ...next };
+  trackerShown = C.PROMISES_PAGE;
+  writeUrl();
+  render();
+  announce(S.promises.updated);
 }
+
+// The place to come back to, kept on the history entry a reader leaves for the tracker (or from it): the scroll
+// position, the focused control, and the party sheet it was opened from.
+function markReturn(extra = {}) {
+  const key = /** @type {HTMLElement | null} */ (document.activeElement)?.dataset?.key ?? null;
+  history.replaceState({ ...history.state, ret: { y: window.scrollY, key, ...extra } }, '', location.href);
+}
+function restoreReturn(ret) {
+  const el = ret.key ? /** @type {HTMLElement | null} */ (document.querySelector(`[data-key="${CSS.escape(ret.key)}"]`)) : null;
+  window.scrollTo(0, ret.y);
+  el?.focus({ preventScroll: true });
+  if (ret.sheet && party(ret.sheet)) {
+    partySheet(ret.sheet);
+    $('#sheet').scrollTop = ret.sheetY ?? 0;
+    $('#sheet [data-key="sheet-tracker"]')?.focus({ preventScroll: true });
+  }
+}
+
+// The party sheet's link, beside the party's name (under it where the row is too short). Only for a party with items (meta.json, so promises.json isn't needed here).
+const trackerLink = (pid) => (isResults() && meta.promiseParties?.includes(pid)
+  ? `<a class="btn btn-ghost sheet-tracker" href="${trackerHref(pid)}" data-act="close-sheet" data-id="${pid}" data-key="sheet-tracker">${esc(S.promises.ofParty)}</a>` : '');
 
 function partySheet(pid, compareWith = '') {
   const p = party(pid);
   const options = ctx.parties.filter((x) => x.id !== pid)
     .map((x) => `<option value="${x.id}"${x.id === compareWith ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
   openSheet(`
-    <h2>${esc(p.name)}</h2>
+    <div class="party-head"><h2>${esc(p.name)}</h2>${trackerLink(pid)}</div>
     ${partyNotes(p)}
     <label class="compare">${esc(S.pair.compareWith)}
       <select data-act="compare" data-id="${pid}"><option value="">${esc(S.pair.choose)}</option>${options}</select>
     </label>
     ${isResults() && ctx.passed(pid) ? `<p><button type="button" class="btn btn-ghost closest-open" data-act="closest" data-id="${pid}" data-key="closest-open">${esc(S.closest.button(p.name))}</button></p>` : ''}
-    ${compareWith ? pairHtml(pid, compareWith) : `<h3>${esc(S.sheet.partyProfile)}</h3>${profileHtml(pid)}${promisesSection(pid)}`}`);
+    ${compareWith ? pairHtml(pid, compareWith) : `<h3>${esc(S.sheet.partyProfile)}</h3>${profileHtml(pid)}`}`);
 }
 
 // ---------- views & routing ----------
-const VIEWS = ['build', 'results', 'pair', 'method'];
+const VIEWS = ['build', 'results', 'pair', 'method', 'tracker'];
 let view = 'build';
 // The fragment's route: the view, or a method anchor.
 let routeToken = 'build';
 
 
 function route(initial = false) {
-  // The method page waits for the promise tracker (#74), then routes again (on failure, its group shows the error).
-  if (needsPromisesModule()) { awaitPromisesModule().then(() => route(initial)); return; }
+  // The tracker's page and the method page wait for the tracker's files (#74), then route again (on failure, with an error).
+  if (needsPromises()) { awaitPromises().then(() => route(initial)); return; }
+  const back = history.state; // read before writeUrl() rewrites the entry
   // A new fragment (a link, an edited address) closes an open sheet. It is on a new entry, so the close doesn't go back.
   if ($('#sheet').open) $('#sheet').close();
   const loc = C.parseLocation(location, passedIds(), ctx.parties.map((p) => p.id));
@@ -1725,6 +1765,11 @@ function route(initial = false) {
   // A pair link (or back/forward) brings its pair; the bare entry link `#pair` keeps the last one.
   if (loc.route === 'pair' && loc.hasParams) pair = loc.pair;
   let v = loc.route;
+  if (v === 'tracker' && !isResults()) v = '';
+  if (v === 'tracker') {
+    tracker = C.parseTracker(location.hash.split('?')[1] ?? '', ctx.parties.map((p) => p.id), ctx.topics.map((t) => t.id));
+    trackerShown = back?.shown ?? C.PROMISES_PAGE;
+  }
   const anchor = C.METHOD_ANCHORS.includes(v) ? v : null;
   if (anchor) v = 'method';
   // The landing (#57): in results mode, `/` (and `/en/`) opens the government in office, a fact and not a choice.
@@ -1739,11 +1784,13 @@ function route(initial = false) {
   for (const id of VIEWS) $(`#view-${id}`).hidden = id !== view;
   document.body.dataset.view = view;
   render();
+  promisesModFailed = false; // a failed load is tried again on the next visit
   if (view === 'method') loadChangelog();
   if (anchor) openMethodAnchor(anchor);
   else if (changed || initial) window.scrollTo(0, 0);
   // Coming from the entry link, focus would stay on a hidden element: move it to the view's heading.
   if (view === 'pair' && changed && !initial) $('#pair-title')?.focus({ preventScroll: true });
+  if (view === 'tracker' && changed && !initial) $('#tracker-title')?.focus({ preventScroll: true });
   // Back from the pair view: focus returns to the card that opened it (it sits on the first screen).
   if (view === 'build' && from === 'pair' && !initial) $('[data-key="home-pair"]')?.focus({ preventScroll: true });
   // Arriving from a closest-coalitions row (#29): the results' first heading, as after any change made there.
@@ -1755,6 +1802,8 @@ function route(initial = false) {
     h.scrollIntoView({ block: 'start' });
     h.focus({ preventScroll: true });
   }
+  // Back from the tracker, or to it (#74): the reader is where they were.
+  if (back?.ret && !anchor) restoreReturn(back.ret);
 }
 
 function render() {
@@ -1762,6 +1811,7 @@ function render() {
   if (view === 'build') renderBuilder();
   if (view === 'results') { renderResults(); renderMatrix(); $('#results-jump').innerHTML = state.members.length >= 2 ? jumpRow() : ''; }
   if (view === 'pair') renderPair();
+  if (view === 'tracker') renderTracker();
   renderBar();
   // The CSP allows no inline style attributes; set the meters' widths through the CSSOM.
   for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.meter [data-pct]'))) el.style.inlineSize = `${el.dataset.pct}%`;
@@ -1782,7 +1832,8 @@ function onClick(e) {
         writeUrl();
         render();
         // On the method page, the promises group needs its strings in the new language (#74): they load, then it fills.
-        if (needsPromisesModule(lang)) awaitPromisesModule(lang);
+        // The tracker's page too: its files load, then it fills.
+        if (needsPromises(lang)) awaitPromises(lang).then(() => { promisesModFailed = false; if (view === 'tracker') render(); });
         // The switch was re-rendered: keep focus on it (now the button for the language just left).
         $('#lang-switch button').focus();
       });
@@ -1865,16 +1916,28 @@ function onClick(e) {
     case 'closest':
       closestSheet(id);
       break;
-    case 'promises-he':
-      // The English sheet's line (#74): the same sheet in Hebrew.
-      closeSheet(() => {
+    case 'tracker-he':
+      // The English page's line (#74): the same page, with its filter, in Hebrew, once its files are here.
+      awaitPromises('he').then(() => {
         setLanguage('he');
         renderChrome();
         writeUrl();
         render();
-        partySheet(id);
-        $('#sheet h3#promises-h, #sheet .promises')?.scrollIntoView();
+        promisesModFailed = false;
+        $('#tracker-title').focus({ preventScroll: true });
       });
+      break;
+    case 'tracker-label':
+      setTracker({ label: id || null });
+      break;
+    case 'tracker-clear':
+      setTracker({ party: null, label: null, topic: null });
+      // The button is disabled now: focus goes to the filter's first control.
+      /** @type {HTMLElement} */ ($('[data-key="tracker-label-all"]')).focus();
+      break;
+    case 'tracker-more':
+      trackerShown = promisesMod.showMore($('#tracker'), promisesData, tracker, trackerShown);
+      writeUrl();
       break;
     case 'closest-back':
       partySheet(id);
@@ -1941,7 +2004,12 @@ function onClick(e) {
       // A link that also closes the sheet (the closest rule) follows its href once the sheet's entry is gone (#41).
       const href = el.tagName === 'A' ? el.getAttribute('href') : null;
       if (href?.startsWith('#')) e.preventDefault();
-      closeSheet(href?.startsWith('#') ? () => { location.hash = href; } : undefined);
+      const toTracker = href?.startsWith('#tracker') ? { sheet: id, sheetY: $('#sheet').scrollTop } : null;
+      // To the tracker: a frame later, once the browser has restored the entry's scroll position. Otherwise it lands on
+      // the new page, which then opens partway down.
+      const follow = toTracker ? () => requestAnimationFrame(() => setTimeout(() => { markReturn(toTracker); location.hash = href; }))
+        : () => { location.hash = href; };
+      closeSheet(href?.startsWith('#') ? follow : undefined);
       break;
     }
     case 'share':
@@ -1975,6 +2043,12 @@ function onRadioKey(e) {
 
 function bind() {
   document.addEventListener('click', onClick);
+  // Leaving for the tracker or from it (#74): the entry left remembers the place, before the link is followed. The
+  // sheet's own link does it once the sheet's entry is gone ('close-sheet').
+  document.addEventListener('click', (e) => {
+    const a = /** @type {Element} */ (e.target).closest?.('a[href^="#"]:not([data-act])');
+    if (a && !$('#sheet').open && (view === 'tracker' || a.getAttribute('href').startsWith('#tracker'))) markReturn();
+  });
   // The visitor's own open/close of the supporters/abstainers card survives re-renders until the roles change (#71).
   $('#results').addEventListener('toggle', (e) => {
     const d = /** @type {HTMLDetailsElement} */ (e.target);
@@ -1997,6 +2071,8 @@ function bind() {
     const el = /** @type {HTMLSelectElement | null} */ (target.closest('select[data-act="compare"]'));
     // The sheet is rebuilt, so focus moves to the new select (#6) instead of dropping inside the modal.
     if (el) { partySheet(el.dataset.id, el.value); $('#sheet select[data-act="compare"]').focus(); }
+    const tp = /** @type {HTMLSelectElement | null} */ (target.closest('select[data-act="tracker-pick"]'));
+    if (tp) setTracker({ [tp.dataset.kind]: tp.value || null });
     const pp = /** @type {HTMLSelectElement | null} */ (target.closest('select[data-act="pair-pick"]'));
     if (pp) {
       pair[Number(pp.dataset.slot)] = pp.value || null;
@@ -2067,7 +2143,7 @@ async function main() {
   // The shell is shown with the first view (#45), so a shared link lands without a layout shift: from here to the end
   // of route(true) is one task, so nothing paints in between. It is set first because route(true) may move focus
   // (a method deep link), and a hidden element can't take it. A method deep link waits for the promise tracker first.
-  if (needsPromisesModule()) await awaitPromisesModule();
+  if (needsPromises()) await awaitPromises();
   document.documentElement.classList.add('ready');
   route(true);
   // A reload with a sheet open lands on the sheet's entry, with no sheet: go back over it (same URL, same document in
