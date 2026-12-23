@@ -2861,7 +2861,7 @@ try {
   // asymmetry sentence, and in English (a direct load, or the language switch on the page) its English one, with the
   // English strings fetched once and no promises.json. Polls and hidden: no card, no link, no page, and no fetch.
   if (sec('promises')) {
-    const P = /** @type {{ asOf: string, items: { kind: string, date: string, id: string, party: string, status: string, topic: string | null }[] }} */ (loadData().promises);
+    const P = /** @type {{ asOf: string, items: { kind: string, date: string, id: string, party: string, status: string, topic: string | null, context: string | null, contextAfter: string | null }[] }} */ (loadData().promises);
     const T = S.promises;
     const LABEL_KEYS = Object.keys(PROMISE_LABELS);
     const NO_FILTER = { party: null, label: null, topic: null };
@@ -2933,6 +2933,8 @@ try {
           party: l.querySelector('.promise-party')?.textContent.trim() ?? '',
           quote: (l.querySelector('blockquote .q-text')?.textContent.trim().length ?? 0) > 2,
           by: (l.querySelector('.q-by')?.textContent.trim() ?? '') !== '',
+          // The lines around the quote: [text, whether it comes after the quote].
+          around: [...l.querySelectorAll('blockquote .promise-context')].map((p) => [p.textContent.replace(/[\\u2066-\\u2069]/g, '').trim(), Boolean(l.querySelector('.q-text').compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING)]),
           src: /^https?:/.test(l.querySelector(':scope > .source a')?.getAttribute('href') ?? ''),
           labels: [...l.querySelectorAll('.tag-status')].map((t) => t.textContent.replace(/\\s+/g, ' ').trim()),
           reason: (l.querySelector('.promise-reason')?.textContent.trim() ?? '') !== '' })),
@@ -2974,6 +2976,8 @@ try {
         const src = P.items.find((i) => i.id === it.id);
         if (!it.party || it.party !== nameOf(src.party) || !it.quote || !it.by || !it.src) errors.push(`${at} ${it.id}: needs the party, the quote, the speaker and date line, and the source link: ${JSON.stringify(it)}`);
         const key = LABEL_KEYS.find((k) => PROMISE_LABELS[k] === src.status);
+        const around = [[src.context, false], [src.contextAfter, true]].filter(([t]) => t);
+        if (JSON.stringify(it.around) !== JSON.stringify(around)) errors.push(`${at} ${it.id}: want the question asked before the quote and an explanation after it, ${JSON.stringify(around)}, got ${JSON.stringify(it.around)}`);
         if (JSON.stringify(it.labels) !== JSON.stringify([`${T.icons[key]} ${T.labels[key]}`])) errors.push(`${at} ${it.id}: want exactly one label, "${T.icons[key]} ${T.labels[key]}", got ${JSON.stringify(it.labels)}`);
         if (!it.reason) errors.push(`${at} ${it.id}: no reason next to the label`);
       }
