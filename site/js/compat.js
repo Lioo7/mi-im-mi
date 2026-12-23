@@ -743,7 +743,7 @@ export const canUndo = (ctx, prev, next) => selected(prev).length > 0 && seriali
 // Links from before the move carry it in the query (`?m=…#results`); they are read once and rewritten.
 // In-page targets of the method view (#why, a group, or a section inside a group): a fragment route that opens the
 // method view, opens the target's group and scrolls to it. The routes the footer, the closest sheet and the TOC link to.
-export const METHOD_ANCHORS = ['why', 'calc', 'not-computed', 'closest-rule', 'rules', 'data', 'power', 'download', 'changes', 'privacy-a11y', 'privacy', 'accessibility'];
+export const METHOD_ANCHORS = ['why', 'calc', 'not-computed', 'closest-rule', 'rules', 'data', 'power', 'download', 'promises', 'promises-rule', 'changes', 'privacy-a11y', 'privacy', 'accessibility'];
 export const STATE_KEYS = ['b', 'm', 'o', 'a'];
 
 /** @param {string | URLSearchParams} params */
@@ -897,4 +897,27 @@ export function powerIndices(ctx, quota = 61) {
   const b = banzhaf(seats, quota);
   const s = shapleyShubik(seats, quota);
   return ids.map((partyId, i) => ({ partyId, seats: seats[i], banzhaf: b[i], shapleyShubik: s[i] }));
+}
+
+// ---------- promises (#74) ----------
+// The promise tracker's statuses, and the kinds in their display order: A (who they will sit with), B (who the
+// government will rely on), C (policy), D (an admission after the election).
+export const PROMISE_STATUSES = ['קוימה', 'הופרה', 'טרם הגיע המועד', 'המועד עבר'];
+export const PROMISE_KINDS = ['A', 'B', 'C', 'D'];
+
+// The one mechanical order (stated on the method page): by kind, then by date (oldest first), then by id. Never by
+// status: the status is not read here.
+/** @param {{ kind: string, date: string, id: string }} a @param {{ kind: string, date: string, id: string }} b */
+export const promiseOrder = (a, b) => PROMISE_KINDS.indexOf(a.kind) - PROMISE_KINDS.indexOf(b.kind)
+  || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+// A party's verified commitments, grouped by kind in that order (kinds with no item are left out). Empty for a party
+// with none.
+/**
+ * @template {{ kind: string, date: string, id: string, party: string }} T
+ * @param {{ items: T[] }} data @param {string} pid @returns {{ kind: string, items: T[] }[]}
+ */
+export function promisesFor(data, pid) {
+  const mine = data.items.filter((i) => i.party === pid).sort(promiseOrder);
+  return PROMISE_KINDS.map((kind) => ({ kind, items: mine.filter((i) => i.kind === kind) })).filter((g) => g.items.length);
 }
