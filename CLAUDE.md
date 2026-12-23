@@ -39,6 +39,7 @@ Issue format: a one-sentence goal, short bullets, a "Done when" line. Labels: a 
 - **Deploy:** `/deploy`. axe and Lighthouse → full local suite → draft (`netlify deploy --dir=site --json`) → `--light` against the draft → the user's phone check → **only after the user's OK**, publish that same deploy (`netlify api restoreSiteDeploy`) → `--light` against production.
 
 ## Neutrality (a product requirement)
+- The promise tracker (#74) shows no counts, totals or comparison between parties, never orders by label, and its labels never use the severity colors. `promises.json` is written only by `scripts/build-promises.mjs`: never edit it by hand. Rules: `docs/research/decisions.md`, 23.12.2026.
 - One neutral color for all parties; severity colors encode distance only. Parties are ordered by poll average (by ballot letters when `showSeats` is `false`; by seats, then votes, in results mode), presets alphabetically.
 - The default view (`/` in results mode) is the government in office, as sworn in, with its source: a fact, not a choice. No other default coalition. Scenarios are never the default. No example clashes in UI copy. Axis numbers are never shown. Each pole is worded the way its supporters would put it.
 - A list sorted by an outcome (closest coalitions, the friction card) is allowed when the sort is mechanical and its rule is stated on the method page. Its wording stays plain. Never "best" or a recommendation (#52, `.claude/rules/data.md`).
@@ -61,7 +62,7 @@ Issue format: a one-sentence goal, short bullets, a "Done when" line. Labels: a 
 Loaded terms appear only inside attributed quotes. `test/glossary.test.mjs` enforces this in both languages.
 
 ## URL and security
-- **URL state lives in the fragment:** `#<view>?b=&m=&o=&a=` (plus `l=en`). `#pair` adds `p=<a>,<b>`, which is not coalition state (its share link carries only `p` and `l`). Never put coalition state in the query: the server, and the Referer of every same-origin request, would see it. Old `?m=` links are moved into the fragment by `moveLegacyState` before any request. Share links are `/#results?…`, and `/en/#results?…&l=en` in English (the `/en/` entry page gives previews English OG tags and redirects, #21).
+- **URL state lives in the fragment:** `#<view>?b=&m=&o=&a=` (plus `l=en`). `#pair` adds `p=<a>,<b>`, which is not coalition state (its share link carries only `p` and `l`). The promise tracker is `#tracker?party=&label=&topic=` (results mode, #74), its filter in the fragment too. Never put coalition state in the query: the server, and the Referer of every same-origin request, would see it. Old `?m=` links are moved into the fragment by `moveLegacyState` before any request. Share links are `/#results?…`, and `/en/#results?…&l=en` in English (the `/en/` entry page gives previews English OG tags and redirects, #21).
 - **CSP (`netlify.toml`):** `script-src 'self'; style-src 'self'; style-src-attr 'none'`. No inline scripts, no inline `<style>`, no `style=""` attributes (set styles through the CSSOM), no new hosts without updating the policy. No exceptions.
 - **Hosting:** Netlify's Free plan (no attribution required). The "Powered by Netlify" badge is off in the dashboard (Project configuration > General). Netlify injects it at the edge, so if it is turned on again its script breaks under our CSP and remote smoke fails.
 
