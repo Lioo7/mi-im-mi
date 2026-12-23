@@ -11,6 +11,9 @@ Issue format: a one-sentence goal, short bullets, a "Done when" line. Labels: a 
 
 ### Working in a session (#37)
 - During a fix: `node --test` and targeted `--only` smoke runs while iterating. The full `--mode=all` suite runs once, before the draft and only after `node scripts/axe.mjs` passes, never before it.
+- **Claude runs every smoke itself** (#69: smoke reads the correction address from `links.js`, so nothing blocks it): targeted `--only` while fixing, the full `--mode=all` once before a draft (about 3 minutes: a long enough Bash timeout, or the background), and `--light` against the draft and production.
+  - No file changes and no axe or Lighthouse while a smoke is running.
+  - On a failure: diagnose, fix the cause and rerun, without asking. Never loosen an assertion. Stop and ask only when an existing assertion has to change, or the same check still fails after two fixes.
 - Research (sources, docs, broad code searches) goes to a subagent that returns only its conclusion. `smoke.mjs` and `app.js` are about 2,000 lines each: find the part with `grep -n` and read that range, not the whole file.
 - Read `smoke/<mode>/smoke.log` only when a run fails, and screenshots only for a visual change.
 - Step timing: milestone work and `/deploy` log each step's start and end to `smoke/timings.log` (a milestone starts it with `node scripts/timings.mjs --reset`, then `echo "$(date +%s) start <step>" >> smoke/timings.log` and the same with `end`). The final report includes the table `node scripts/timings.mjs` prints.

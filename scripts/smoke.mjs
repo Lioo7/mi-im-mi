@@ -18,6 +18,8 @@ import { ROOT, loadData, PRESIDENT_HE, PRESIDENT_EN } from './lib.mjs';
 import { sleep, waitFor as waitFor_, serve as serve_, siteHeaders, launchChrome, pageClient, SETTLE_JS } from './browser.mjs';
 import { redLineOwners, recommendationRows, sourceReply, groupRedLines, contextFor, presets, serializeState, parseState, ballotOrder, completions, parseLocation, stateKeysIn, selected, locationFor, closestTo, redLinesCrossed, dependence, neededCount, majorityMargin, investiture, coalitionGroups, analyze, peripheryClashes, pairSummary, matrixCell, addImpact, seatsByPosition, powerIndices, sameRoles, METHOD_ANCHORS, promisesFor, promiseOrder } from '../site/js/compat.js';
 import { PROD_HOST } from '../site/js/stats.js';
+// The correction address (#69): from the site's own constant, pinned in test/links.test.mjs.
+import { CONTACT_EMAIL } from '../site/js/links.js';
 import { S } from '../site/js/strings.js';
 import { S as EN } from '../site/js/strings.en.js';
 // The promise tracker's module (#74) merges its strings into S.promises and EN.promises on import.
@@ -1005,7 +1007,7 @@ try {
         }
       }
       if (expectView === 'method') {
-        const secs = await evaluate("(() => { const p = document.querySelector('#privacy'), a = document.querySelector('#accessibility'); const f = [...document.querySelectorAll('#footer a')].map((x) => x.getAttribute('href')); return [p?.innerText.includes('GoatCounter') && p.innerText.includes('lioz.akirav@gmail.com'), a?.innerText.includes('5568') && a.innerText.includes('9.11.2026') && a.innerText.includes('ליעוז עקירב'), f.includes('#privacy'), f.includes('#accessibility')].join(','); })()");
+        const secs = await evaluate(`(() => { const p = document.querySelector('#privacy'), a = document.querySelector('#accessibility'); const f = [...document.querySelectorAll('#footer a')].map((x) => x.getAttribute('href')); return [p?.innerText.includes('GoatCounter') && p.innerText.includes(${JSON.stringify(CONTACT_EMAIL)}), a?.innerText.includes('5568') && a.innerText.includes('9.11.2026') && a.innerText.includes('ליעוז עקירב'), f.includes('#privacy'), f.includes('#accessibility')].join(','); })()`);
         if (secs !== 'true,true,true,true') errors.push(`[${current}] privacy/accessibility sections or footer links missing (${secs})`);
         for (const e of downloadErrors('he', await evaluate(DOWNLOAD_JS))) errors.push(`[${current}] download: ${e}`);
         for (const e of powerErrors('he', await evaluate(POWER_JS))) errors.push(`[${current}] power: ${e}`);
@@ -1274,7 +1276,7 @@ try {
     const mailto = await evaluate("document.querySelector('#sheet a[href^=\"mailto:\"]')?.getAttribute('href') || ''");
     const mq = mailto ? new URL(mailto).searchParams : null;
     if (!mq || !/^תיקון: .+ · .+/.test(mq.get('subject') ?? '') || !(mq.get('body') ?? '').includes('http')) errors.push(`[interaction] cell sheet is missing a valid corrections mailto (${mailto})`);
-    if (!mailto.startsWith('mailto:lioz.akirav@gmail.com?')) errors.push('[interaction] corrections mailto must go to lioz.akirav@gmail.com');
+    if (!mailto.startsWith(`mailto:${CONTACT_EMAIL}?`)) errors.push(`[interaction] corrections mailto must go to ${CONTACT_EMAIL}`);
     await evaluate("document.querySelector('#sheet').close(); document.querySelector('#results-bar .back').click()");
     await settle(300);
     const backView = await evaluate('document.body.dataset.view');

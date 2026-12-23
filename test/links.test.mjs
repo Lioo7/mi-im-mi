@@ -2,6 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { correctionMailto, CONTACT_EMAIL } from '../site/js/links.js';
 
+// Smoke reads the address from links.js (#69), so it would only compare the site with itself: the literal is pinned here.
+test('the correction address is the site owner\'s', () => {
+  assert.equal(CONTACT_EMAIL, 'lioz.akirav@gmail.com');
+});
+
 test('correction mailto has the right recipient, a prefilled subject, and the page URL in the body', () => {
   const url = 'https://mi-im-mi-2026.netlify.app/?m=likud,shas#results';
   const href = correctionMailto({ party: 'ש״ס', topic: 'גיוס ושוויון בנטל', url });
