@@ -173,7 +173,7 @@ blockquote { margin: .4em 0 .6em; padding-inline-start: 12px; border-inline-star
 .why-row .lv { display: inline-flex; margin-block-end: 4px; }
 .why-row .why-text { display: block; }
 .pair-detail .why-row { margin-block-end: .6em; }
-.compare { display: grid; gap: 4px; margin-block: 8px 12px; font-weight: 600; }
+.compare { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-block: 8px 12px; font-weight: 600; }
 .closest-open { text-align: start; }
 .closest-partial { margin-block-start: 12px; }
 .closest-toggle, .closest-only { text-align: start; font-weight: 600; }
