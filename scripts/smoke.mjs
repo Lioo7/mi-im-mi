@@ -1757,6 +1757,9 @@ try {
           if (st && !st.text.includes(T.closest.ownCoverage(T.toParty(nm('shas')), shas.ownCoverage))) errors.push(`[${tag}-shas] the party's own coverage note is missing`);
           // "How is this calculated?" closes the sheet and lands on the rule on the method page.
           await evaluate(`[...document.querySelectorAll('#sheet a[href="#closest-rule"]')].find((a) => a.innerText === ${JSON.stringify(T.closest.howLink)})?.click()`);
+          // The method route waits for the promise tracker's module (#74, an import() that settle() can't see): wait for
+          // the route to land, then for the page to be still. The check below reads the same four values.
+          await waitFor(() => evaluate("document.body.dataset.view === 'method'"), 5000).catch(() => {});
           await settle(400);
           const how = await evaluate("JSON.stringify([document.querySelector('#sheet').open, document.body.dataset.view, (() => { const e = document.querySelector('#closest-rule'); const r = e?.getBoundingClientRect(); return Boolean(r) && e.closest('details').open && r.height > 0 && r.top >= 0 && r.top < innerHeight / 2; })(), document.documentElement.lang])");
           if (how !== JSON.stringify([false, 'method', true, lng])) errors.push(`[${tag}] the method link should close the sheet and show the rule (${how})`);
