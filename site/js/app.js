@@ -300,7 +300,7 @@ function renderMethod() {
         <ol class="axis-list">${['-2', '-1', '0', '1', '2'].map((k) => `<li>${esc(t.axis[k])}</li>`).join('')}</ol>
       </details>`).join('')}`)}
 
-    ${isResults() ? group('promises', G.promises, promisesMethodHtml()) : ''}
+    ${isResults() ? group('promises', G.promises, promisesMod ? promisesMod.methodHtml() : `<p class="muted small">${esc(promisesModFailed ? S.promises.loadError : S.promises.loading)}</p>`) : ''}
 
     ${group('data', G.data, `
     ${M.translation ? `<h3>${esc(M.translationTitle)}</h3><p>${esc(M.translation)}</p>` : ''}
@@ -355,21 +355,6 @@ function renderMethod() {
 
 // Method page, results mode (#74): the promise tracker's rules, in plain words. The asymmetry sentence is the same as at
 // the top of the sheet's section; #promises-rule is where the sheet's "how the labels are set" link lands.
-function promisesMethodHtml() {
-  const T = S.promises;
-  const M = T.method;
-  const para = (/** @type {string[]} */ [b, t]) => `<p><strong>${esc(b)}</strong> ${bidi(t)}</p>`;
-  return `<p class="note note-soft">${esc(T.asymmetry)}</p>
-    ${para(M.collected)}${para(M.shown)}${para(M.basis)}
-    <section id="promises-rule" class="anchor" tabindex="-1">
-      <p><strong>${esc(M.labelsTitle)}</strong></p>
-      <ul class="promise-labels">${M.labels.map(([l, t]) => `<li><span class="tag tag-status">${esc(l)}</span> ${esc(t)}</li>`).join('')}</ul>
-      <p><strong>${esc(M.rulesTitle)}</strong></p>
-      <ul>${M.rules.map(([l, t]) => `<li><strong>${esc(l)}:</strong> ${bidi(t)}</li>`).join('')}</ul>
-    </section>
-    ${para(M.mk)}`;
-}
-
 // A method anchor (#power, #privacy, a group's id…): open the group that holds it (or the group itself), scroll to it, and
 // move focus there (on first load too), so Tab continues from the target: the group's summary, or the section
 // (tabindex=-1).
@@ -1622,16 +1607,42 @@ function refreshClosest(key) {
 // and hidden modes ignore). data/promises.json is fetched the first time a party sheet opens, then the placeholder is
 // filled in place. Items are in the one mechanical order (C.promisesFor: kind, date, id), never by status, with no
 // counts. In English, one line until the English version is approved.
+// The promise tracker (#74) lives in js/promises.js with its strings, loaded only when needed: with data/promises.json on
+// the first party sheet in Hebrew, and before the method page in results mode (route() waits for it there, so the page
+// is never shown without its group). The first screen carries none of it.
+let promisesMod = null;
+let promisesModFailed = false;
+let promisesModLoad = null;
+function loadPromisesModule() {
+  promisesModLoad ??= import('./promises.js').then((m) => {
+    m.init({ S: () => S, bidi, fillTokens, fmtDate, name, party, isResults, quoteHtml, seatSourceLine, govSources });
+    promisesMod = m;
+    renderMethod();
+    return m;
+  }).catch((err) => {
+    promisesModLoad = null;
+    throw err;
+  });
+  return promisesModLoad;
+}
+// Before the method page in results mode: true while its group's module is neither loaded nor failed.
+function needsPromisesModule() {
+  if (!isResults() || promisesMod || promisesModFailed) return false;
+  const r = C.parseLocation(location, passedIds(), ctx.parties.map((p) => p.id)).route;
+  return r === 'method' || C.METHOD_ANCHORS.includes(r);
+}
+// Resolves once the module is loaded, or has failed (the group then shows the error line).
+const awaitPromisesModule = () => loadPromisesModule().catch((err) => { console.error(err); promisesModFailed = true; renderMethod(); });
 let promisesData = null;
 let promisesLoad = null;
 function loadPromises() {
-  promisesLoad ??= fetch('data/promises.json').then((r) => {
+  promisesLoad ??= Promise.all([loadPromisesModule(), fetch('data/promises.json').then((r) => {
     if (!r.ok) throw new Error(`promises: ${r.status}`);
     return r.json();
-  }).then((d) => {
+  })]).then(([, d]) => {
     promisesData = d;
     const sec = $('#sheet .promises[data-pid]');
-    if (sec) sec.outerHTML = promisesHtml(sec.dataset.pid);
+    if (sec) sec.outerHTML = promisesMod.sectionHtml(sec.dataset.pid, d);
   }).catch((err) => {
     console.error(err);
     promisesLoad = null;
@@ -1644,87 +1655,10 @@ function promisesSection(pid) {
   if (!isResults()) return '';
   const T = S.promises;
   if (lang !== 'he') return `<p class="promises-en note note-soft">${esc(T.heOnly)} <button type="button" class="link-btn" data-act="promises-he" data-id="${pid}" data-key="promises-he">${esc(T.heLink)}</button></p>`;
-  if (promisesData) return promisesHtml(pid);
+  if (promisesData && promisesMod) return promisesMod.sectionHtml(pid, promisesData);
   loadPromises();
   return `<section class="promises is-loading" data-pid="${pid}" aria-busy="true" aria-labelledby="promises-h">
     <h3 id="promises-h">${esc(T.title)}</h3><p class="muted small promises-wait">${esc(T.loading)}</p></section>`;
-}
-
-const partyList = (ids) => (ids ?? []).map(name).join(', ');
-const evLink = (url, text) => `<a href="${esc(url)}" rel="noopener" target="_blank">${bidi(text)}</a>`;
-
-// One piece of evidence. Seat figures (the minority test, the dependence test) come after the results source line.
-function promiseEvidence(e) {
-  const T = S.promises;
-  const d = promisesData;
-  if (e.type === 'clause') {
-    const c = d.clauses[e.id];
-    return `<div class="ev ev-clause"><blockquote><p class="q-text">״${esc(c.text)}״</p></blockquote>
-      <p class="source small">${bidi(T.clauseRef(d.agreements[c.agreement].title, c.section, c.page))} · ${evLink(c.url, T.pdf)}</p></div>`;
-  }
-  if (e.type === 'act') {
-    const a = d.acts[e.id];
-    return `<div class="ev ev-act"><p>${esc(T.actOn(fmtDate(a.date)))} ${bidi(a.he)}</p>
-      <ul class="ev-sources">${a.sources.map((s) => `<li class="source small">${evLink(s.url, s.label)}</li>`).join('')}</ul></div>`;
-  }
-  if (e.type === 'government') {
-    const g = d.government;
-    const v = g.vote;
-    return `<div class="ev ev-gov"><p>${bidi(T.gov(g.number, fmtDate(g.swornIn), partyList(g.members), partyList(g.supporters), partyList(g.abstainers)))}</p>
-      <p class="seat-fig">${keepWhole(S.gov.actual(fmtDate(v.date), v.for, v.against, v.abstained, v.absent))}</p>
-      <p class="source small">${govSources(g.sources)}</p></div>`;
-  }
-  if (e.type === 'vote') return `<div class="ev ev-vote"><p>${bidi(e.he)}</p><p class="source small">${evLink(e.url, S.gov.protocol)}</p></div>`;
-  return '';
-}
-
-function promiseItem(it, pid) {
-  if (!isResults()) return '';
-  const T = S.promises;
-  const q = { quote: it.quote, quoteTranslation: it.quoteTranslation, quoteTranslatedBy: it.quoteTranslatedBy,
-    quoteBy: it.speaker === party(pid)?.name ? null : it.speaker, quoteChannel: null, sourceUrl: it.sourceUrl, sourceType: null, sourceDate: it.date };
-  const extra = [it.decided ? T.decided(fmtDate(it.decided)) : '', it.kindDecided ?? ''].filter(Boolean).map((x) => ` <span class="muted">${bidi(x)}</span>`).join('');
-  const reason = `<span class="promise-reason">${bidi(fillTokens(it.reason))}</span>${extra}`;
-  const blocks = [
-    ...(it.minority || it.dependence ? [seatSourceLine()] : []),
-    ...(it.minority ? [`<p class="seat-fig">${keepWhole(T.minority(it.minority.membersSeats))}</p>`] : []),
-    ...(it.dependence ?? []).map((x) => `<p class="seat-fig">${keepWhole(T.dependence(name(x.party), x.computed.for, x.computed.against, x.computed.needed, x.recorded.for, x.recorded.against, x.recorded.needed))}</p>`),
-    ...(it.dueDate ? [`<p>${esc(T.due(fmtDate(it.dueDate)))}</p>`] : []),
-    ...it.evidence.map(promiseEvidence),
-    ...(it.conflict ? [`<div class="ev ev-conflict"><p>${bidi(it.conflict.he)}</p><p class="muted small">${esc(T.conflictSources)}</p>
-      <ul class="ev-sources">${it.conflict.sources.map((s) => `<li class="source small">${evLink(s.url, s.outlet)}</li>`).join('')}</ul></div>`] : []),
-  ];
-  return `<li class="promise" data-id="${esc(it.id)}" data-kind="${esc(it.kind)}" data-date="${esc(it.date)}">
-    <blockquote>${quoteHtml(q)}<p class="q-by">${bidi(quoteAttribution(q, name(pid), S))}</p></blockquote>
-    <p class="source"><a href="${esc(it.sourceUrl)}" rel="noopener" target="_blank">${esc(T.source)}</a></p>
-    ${it.status ? `<p class="promise-status"><span class="tag tag-status">${esc(T.status[C.PROMISE_STATUSES.indexOf(it.status)])}</span></p>`
-      : `<p class="promise-none"><span class="tag tag-none">${esc(T.noLabel)}</span> ${reason}</p>`}
-    ${blocks.length ? `<details class="promise-ev"><summary>${esc(T.evidence)}</summary>
-      <div class="promise-ev-body">${it.status ? `<p>${reason}</p>` : ''}${blocks.join('')}</div></details>` : ''}
-  </li>`;
-}
-
-function promisesHtml(pid) {
-  const T = S.promises;
-  const d = promisesData;
-  const groups = C.promisesFor(d, pid);
-  const head = `<h3 id="promises-h">${esc(T.title)}</h3>`;
-  if (!groups.length) return `<section class="promises" aria-labelledby="promises-h">${head}<p class="promises-empty">${esc(T.none(name(pid)))}</p></section>`;
-  const mk = d.mkNotes[pid] ?? [];
-  const related = d.relatedStatements[pid] ?? [];
-  return `<section class="promises" aria-labelledby="promises-h">${head}
-    <p class="muted small promises-asof">${esc(T.asOf)}<time datetime="${esc(d.asOf)}">${esc(fmtDate(d.asOf))}</time> · <a href="#promises-rule" data-act="close-sheet">${esc(T.howLink)}</a></p>
-    <p class="note note-soft promises-asym">${esc(T.asymmetry)}</p>
-    ${groups.map((g) => `<h4 class="promise-kind">${esc(T.kinds[g.kind])}</h4>
-    <ol class="promise-list">${g.items.map((it) => promiseItem(it, pid)).join('')}</ol>`).join('')}
-    ${mk.length ? `<h4>${esc(T.mkTitle)}</h4>
-    <ul class="promise-mk">${mk.map((n) => `<li><strong>${esc(n.mk)}:</strong> ${bidi(n.he)} <span class="source small">${evLink(n.url, T.source)}</span></li>`).join('')}</ul>
-    <p class="muted small">${esc(T.mkNote)}</p>` : ''}
-    ${related.length ? `<h4>${esc(T.relatedTitle)}</h4>${related.map((s) => `<div class="promise-related">
-      <blockquote>${s.exchange.map((x) => `<p class="q-text"><strong>${esc(x.speaker)}:</strong> ״${esc(x.text)}״</p>`).join('')}
-      <p class="q-by">${bidi(`${s.channel}, ${fmtDate(s.date)}, ${s.time}`)}</p></blockquote>
-      <p class="source small">${evLink(s.url, T.source)}</p><p class="muted small">${bidi(s.note)}</p></div>`).join('')}` : ''}
-  </section>`;
 }
 
 function partySheet(pid, compareWith = '') {
@@ -1749,6 +1683,9 @@ let routeToken = 'build';
 
 
 function route(initial = false) {
+  // The method page in results mode waits for the promise tracker's module (its group), then routes again. If the module
+  // can't load, the page shows without it, with the error line in the group.
+  if (needsPromisesModule()) { awaitPromisesModule().then(() => route(initial)); return; }
   // A new fragment (a link, an edited address) closes an open sheet. It is on a new entry, so the close doesn't go back.
   if ($('#sheet').open) $('#sheet').close();
   const loc = C.parseLocation(location, passedIds(), ctx.parties.map((p) => p.id));
@@ -2104,7 +2041,9 @@ async function main() {
   bind();
   // The shell is shown with the first view (#45), so a shared link lands without a layout shift: from here to the end
   // of route(true) is one task, so nothing paints in between. It is set first because route(true) may move focus
-  // (a method deep link), and a hidden element can't take it.
+  // (a method deep link), and a hidden element can't take it. A method deep link in results mode first waits for the
+  // promise tracker's module, so the page is shown once, whole.
+  if (needsPromisesModule()) await awaitPromisesModule();
   document.documentElement.classList.add('ready');
   route(true);
   // A reload with a sheet open lands on the sheet's entry, with no sheet: go back over it (same URL, same document in

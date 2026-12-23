@@ -17,7 +17,7 @@ const NODE_TYPES = '@types/node@22.20.5';
 const CONFIGS = ['jsconfig.json', 'jsconfig.browser.json'];
 const SITE_MODULES = ['site/js/compat.js', 'site/js/links.js', 'site/js/stats.js', 'site/js/html.js'];
 // app.js (#53) is checked with the browser scripts' relaxed flags.
-const BROWSER_SITE_MODULES = ['site/js/app.js'];
+const BROWSER_SITE_MODULES = ['site/js/app.js', 'site/js/promises.js'];
 
 const readConfig = (f) => JSON.parse(readFileSync(join(ROOT, f), 'utf8'));
 

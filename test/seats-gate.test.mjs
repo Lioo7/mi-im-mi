@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { S } from '../site/js/strings.js';
+// promises.js (#74) merges its strings into S.promises on import, so their seat-bearing keys are found too.
+import '../site/js/promises.js';
 
 const SEATS = /מנדט|מנ׳/;
 const GATE = /showSeats\(\)|isResults\(\)/;
@@ -32,19 +34,21 @@ function topLevelBlocks(src) {
   const lines = src.split('\n');
   const blocks = [];
   lines.forEach((line, i) => {
-    if (/^(async )?function |^const \w+ = (async )?\(/.test(line) || !blocks.length) blocks.push({ start: i, lines: [] });
+    // `export` too (promises.js): an exported function is its own block, never part of the one before it.
+    if (/^(export )?(async )?function |^(export )?const \w+ = (async )?\(/.test(line) || !blocks.length) blocks.push({ start: i, lines: [] });
     blocks.at(-1).lines.push(line);
-    blocks.at(-1).name ??= line.match(/^(?:async )?function (\w+)|^const (\w+) =/)?.slice(1).find(Boolean);
+    blocks.at(-1).name ??= line.match(/^(?:export )?(?:async )?function (\w+)|^(?:export )?const (\w+) =/)?.slice(1).find(Boolean);
   });
   return blocks;
 }
 
-test('every use of a seat-bearing string in app.js is gated by showSeats() or isResults()', () => {
+test('every use of a seat-bearing string in app.js and promises.js is gated by showSeats() or isResults()', () => {
   const keys = seatKeys(S);
   assert.ok(keys.length >= 10, `expected the seat-bearing strings to be found, got ${keys.length}`);
-  const src = readFileSync(new URL('../site/js/app.js', import.meta.url), 'utf8');
   const problems = [];
   let uses = 0;
+  for (const file of ['app.js', 'promises.js']) {
+  const src = readFileSync(new URL(`../site/js/${file}`, import.meta.url), 'utf8');
   for (const block of topLevelBlocks(src)) {
     const body = block.lines.join('\n');
     // Aliases such as `const R = S.results;`, so `R.withoutPreview` counts as `S.results.withoutPreview`.
@@ -58,9 +62,10 @@ test('every use of a seat-bearing string in app.js is gated by showSeats() or is
         if (!re.test(line)) return;
         uses++;
         // Gated: on this line, or by a condition earlier in the same function (a template's condition, an if block).
-        if (!guarded && !block.lines.slice(0, i + 1).some((l) => GATE.test(l))) problems.push(`app.js:${block.start + i + 1} uses S.${parent}.${leaf} without showSeats() or isResults(): ${line.trim().slice(0, 120)}`);
+        if (!guarded && !block.lines.slice(0, i + 1).some((l) => GATE.test(l))) problems.push(`${file}:${block.start + i + 1} uses S.${parent}.${leaf} without showSeats() or isResults(): ${line.trim().slice(0, 120)}`);
       });
     }
+  }
   }
   assert.ok(uses > 0, 'no use of a seat-bearing string was found: the scan is broken');
   assert.deepEqual(problems, []);

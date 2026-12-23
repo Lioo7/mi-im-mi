@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { loadData } from '../scripts/lib.mjs';
 import { S as HE } from '../site/js/strings.js';
 import { S as EN } from '../site/js/strings.en.js';
+import { P as PROMISES_HE } from '../site/js/strings.promises.js';
+import { P as PROMISES_EN } from '../site/js/strings.promises.en.js';
 
 const { parties, topics, meta, positions, results, changelog, scenarios, recommendations, promises } = loadData();
 
@@ -60,6 +62,7 @@ const TEXTS = {
   he: [
     ...promiseTexts(promises),
     ...strings(HE).map((s) => ['strings.js', s]),
+    ...strings(PROMISES_HE).map((s) => ['strings.promises.js', s]),
     ...topics.flatMap((t) => topicTexts(t).map((s) => [`topic ${t.id}`, s])),
     ...positions.map((p) => [`${p.partyId}|${p.topicId} summary`, p.summary]),
     ...parties.flatMap((p) => partyTexts(p).map((s) => [`party ${p.id}`, s])),
@@ -70,6 +73,7 @@ const TEXTS = {
   ],
   en: [
     ...strings(EN).map((s) => ['strings.en.js', s]),
+    ...strings(PROMISES_EN).map((s) => ['strings.promises.en.js', s]),
     ...topics.flatMap((t) => topicTexts(t.en).map((s) => [`topic ${t.id} en`, s])),
     ...positions.map((p) => [`${p.partyId}|${p.topicId} summaryEn`, p.summaryEn]),
     ...parties.flatMap((p) => partyTexts(p.en).map((s) => [`party ${p.id} en`, s])),

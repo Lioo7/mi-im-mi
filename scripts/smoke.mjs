@@ -20,6 +20,8 @@ import { redLineOwners, recommendationRows, sourceReply, groupRedLines, contextF
 import { PROD_HOST } from '../site/js/stats.js';
 import { S } from '../site/js/strings.js';
 import { S as EN } from '../site/js/strings.en.js';
+// The promise tracker's module (#74) merges its strings into S.promises and EN.promises on import.
+import '../site/js/promises.js';
 
 // A scenario's source line in one language: "מקורות: <outlet>, <d.m> · <person> ב<outlet>, <d.m> · הכחשת <party>: …" (#34).
 function wantSourceLine(T, sc, lc) {
@@ -2833,7 +2835,8 @@ try {
   // anywhere in it reads as a count ("N התחייבויות"). Every label has its evidence, visible once opened. The asymmetry
   // sentence and the asOf date are shown. A party with no items gets one plain line (a fetch wrapper drops one party's
   // items, a test fixture). The summary, the stacked source rows and every link (box or hit area) are 44px targets. No
-  // overflow at 360, nor at 360 with 125% text. English: one line, no fetch of promises.json, and its button opens the
+  // overflow at 360, nor at 360 with 125% text. None of its files (data, module, strings) loads before a sheet opens,
+  // and each loads once. English: one line, no fetch of any of them, and its button opens the
   // same sheet in Hebrew. The method group shows the same asymmetry sentence. Polls and hidden: no section, no fetch.
   if (sec('promises')) {
     const P = /** @type {{ asOf: string, items: { kind: string, date: string, id: string, party: string }[] }} */ (loadData().promises);
@@ -2851,6 +2854,8 @@ try {
       await evaluate("document.querySelector('#sheet .sheet-close').click()");
       await waitFor(() => evaluate("!document.querySelector('#sheet').open"));
     };
+    // The tracker's files: its data, its module and the module's strings (#74). None loads with the first screen.
+    const PROMISE_FILES = /\/(data\/promises\.json|js\/promises\.js|js\/strings\.promises(\.en)?\.js)$/;
     const loaded = () => waitFor(() => evaluate("document.querySelector('#sheet .promises') !== null && !document.querySelector('#sheet .promises[data-pid]')"));
     const allIds = posCtx.he.parties.map((p) => p.id);
     const passed = allIds.filter((id) => posCtx.he.passed(id));
@@ -2906,6 +2911,10 @@ try {
         siteRequests = [];
         await go(`${baseUrl}#results?m=${passed.join(',')}`);
         await waitFor(() => evaluate("document.querySelector('.party-btn') !== null"));
+        await settle(300);
+        // The first screen carries none of it: no promises file before a sheet opens.
+        const early = siteRequests.filter((p) => PROMISE_FILES.test(p));
+        if (early.length) errors.push(`[${current}] loaded before any sheet opened: ${early.join(', ')}`);
         for (const id of allIds) {
           await openSheetOf(id);
           await loaded();
@@ -2936,8 +2945,10 @@ try {
           if (open.smallLinks.length) errors.push(`${at}: links with a target under 44px: ${JSON.stringify(open.smallLinks)}`);
           await closeSheet();
         }
-        const fetched = siteRequests.filter((p) => p.endsWith('/data/promises.json')).length;
-        if (fetched !== 1) errors.push(`[${current}] promises.json fetched ${fetched} times over all the sheets, want once`);
+        for (const f of ['/data/promises.json', '/js/promises.js', '/js/strings.promises.js', '/js/strings.promises.en.js']) {
+          const n = siteRequests.filter((p) => p.endsWith(f)).length;
+          if (n !== 1) errors.push(`[${current}] ${f} fetched ${n} times over all the sheets, want once`);
+        }
         siteRequests = null;
       }
       // The one plain line: a party with no verified items (its items dropped from the response, a test fixture).
@@ -2981,7 +2992,7 @@ try {
       const e = JSON.parse(en);
       if (e.sec || e.line !== `${EN.promises.heOnly} ${EN.promises.heLink}`) errors.push(`[${current}] the English sheet: want only the line "${EN.promises.heOnly} ${EN.promises.heLink}", got ${en}`);
       if (e.btnH < 44) errors.push(`[${current}] the English sheet: the Hebrew button is ${e.btnH}px high, want 44`);
-      if (siteRequests.some((p) => p.endsWith('/data/promises.json'))) errors.push(`[${current}] English: promises.json was fetched`);
+      if (siteRequests.some((p) => PROMISE_FILES.test(p))) errors.push(`[${current}] English sheet: a promises file was fetched: ${siteRequests.filter((p) => PROMISE_FILES.test(p)).join(', ')}`);
       await evaluate("document.querySelector('#sheet [data-act=\"promises-he\"]').click()");
       await waitFor(() => evaluate("document.documentElement.lang === 'he' && document.querySelector('#sheet').open && document.querySelector('#sheet .promises') !== null && !document.querySelector('#sheet .promises[data-pid]')"), 5000).catch(() => {});
       const he = await evaluate("JSON.stringify({ lang: document.documentElement.lang, hash: location.hash, open: document.querySelector('#sheet').open, h2: document.querySelector('#sheet h2')?.textContent, items: document.querySelectorAll('#sheet li.promise').length })");
@@ -3004,7 +3015,7 @@ try {
       await waitFor(() => evaluate(`document.querySelector('[data-act="party"]') !== null`));
       await openSheetOf(allIds[0]);
       if (await evaluate("!!document.querySelector('#sheet .promises, #sheet .promises-en')")) errors.push(`[${current}] ${MODE} mode: the promises section must not show`);
-      if (siteRequests.some((p) => p.endsWith('/data/promises.json'))) errors.push(`[${current}] ${MODE} mode: promises.json was fetched`);
+      if (siteRequests.some((p) => PROMISE_FILES.test(p))) errors.push(`[${current}] ${MODE} mode: a promises file was fetched: ${siteRequests.filter((p) => PROMISE_FILES.test(p)).join(', ')}`);
       await go(`${baseUrl}#method`);
       await waitFor(() => evaluate("document.querySelector('#method .mgroup') !== null"));
       if (await evaluate("!!document.querySelector('#method #promises')")) errors.push(`[${current}] ${MODE} mode: the method page must not have the promises group`);

@@ -4,5 +4,5 @@
   "compilerOptions": { "noImplicitAny": false, "strictNullChecks": false },
   "include": [],
   "exclude": [],
-  "files": ["site/js/app.js", "scripts/smoke.mjs", "scripts/readme-media.mjs", "scripts/browser.mjs", "scripts/axe.mjs", "scripts/lighthouse.mjs"]
+  "files": ["site/js/app.js", "site/js/promises.js", "scripts/smoke.mjs", "scripts/readme-media.mjs", "scripts/browser.mjs", "scripts/axe.mjs", "scripts/lighthouse.mjs"]
 }

@@ -64,6 +64,21 @@ test('the English strings have exactly the shape of the Hebrew ones', () => {
   assert.deepEqual([...he].filter(([k, t]) => en.get(k) !== t), [], 'different kind of value');
 });
 
+// The promise tracker's strings (#74) load with js/promises.js, apart from the first screen: the same twin rule, no key
+// shared with the eager S.promises (the merge would hide one), and no Hebrew in the English file.
+test('the promise strings: English has exactly the shape of the Hebrew, no key overlaps the eager ones, no Hebrew in English', async () => {
+  const { P: PHE } = await import('../site/js/strings.promises.js');
+  const { P: PEN } = await import('../site/js/strings.promises.en.js');
+  const he = shape(PHE, 'P', new Map());
+  const en = shape(PEN, 'P', new Map());
+  assert.deepEqual([...he.keys()].filter((k) => !en.has(k)), [], 'missing in English');
+  assert.deepEqual([...en.keys()].filter((k) => !he.has(k)), [], 'missing in Hebrew');
+  assert.deepEqual([...he].filter(([k, t]) => en.get(k) !== t), [], 'different kind of value');
+  assert.deepEqual(Object.keys(PHE).filter((k) => k in S.promises), [], 'a key in both strings.js and strings.promises.js');
+  const src = readFileSync(new URL('../site/js/strings.promises.en.js', import.meta.url), 'utf8');
+  assert.deepEqual(src.split('\n').filter((l) => /[֐-׿]/.test(l) && !/^\s*\/\//.test(l)), []);
+});
+
 test('the English strings contain no Hebrew, except the switch to Hebrew and a ballot letter', () => {
   // The NAMES map is keyed by the Hebrew names in the data; its English values are checked in english.test.mjs.
   const src = readFileSync(new URL('../site/js/strings.en.js', import.meta.url), 'utf8').replace(/export const NAMES = \{[^}]*\};/, '');
