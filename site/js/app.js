@@ -1598,6 +1598,116 @@ function refreshClosest(key) {
   d.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus();
 }
 
+// ---------- promises (#74) ----------
+// "הבטחות מול מעשים" in the party sheet, results mode only (the labels rest on the government in office, which polls
+// and hidden modes ignore). data/promises.json is fetched the first time a party sheet opens, then the placeholder is
+// filled in place. Items are in the one mechanical order (C.promisesFor: kind, date, id), never by status, with no
+// counts. In English, one line until the English version is approved.
+let promisesData = null;
+let promisesLoad = null;
+function loadPromises() {
+  promisesLoad ??= fetch('data/promises.json').then((r) => {
+    if (!r.ok) throw new Error(`promises: ${r.status}`);
+    return r.json();
+  }).then((d) => {
+    promisesData = d;
+    const sec = $('#sheet .promises[data-pid]');
+    if (sec) sec.outerHTML = promisesHtml(sec.dataset.pid);
+  }).catch((err) => {
+    console.error(err);
+    promisesLoad = null;
+    const sec = $('#sheet .promises[data-pid]');
+    if (sec) { sec.removeAttribute('aria-busy'); sec.querySelector('.promises-wait').textContent = S.promises.loadError; }
+  });
+}
+
+function promisesSection(pid) {
+  if (!isResults()) return '';
+  const T = S.promises;
+  if (lang !== 'he') return `<p class="promises-en note note-soft">${esc(T.heOnly)} <button type="button" class="link-btn" data-act="promises-he" data-id="${pid}" data-key="promises-he">${esc(T.heLink)}</button></p>`;
+  if (promisesData) return promisesHtml(pid);
+  loadPromises();
+  return `<section class="promises is-loading" data-pid="${pid}" aria-busy="true" aria-labelledby="promises-h">
+    <h3 id="promises-h">${esc(T.title)}</h3><p class="muted small promises-wait">${esc(T.loading)}</p></section>`;
+}
+
+const partyList = (ids) => (ids ?? []).map(name).join(', ');
+const evLink = (url, text) => `<a href="${esc(url)}" rel="noopener" target="_blank">${bidi(text)}</a>`;
+
+// One piece of evidence. Seat figures (the minority test, the dependence test) come after the results source line.
+function promiseEvidence(e) {
+  const T = S.promises;
+  const d = promisesData;
+  if (e.type === 'clause') {
+    const c = d.clauses[e.id];
+    return `<div class="ev ev-clause"><blockquote><p class="q-text">״${esc(c.text)}״</p></blockquote>
+      <p class="source small">${bidi(T.clauseRef(d.agreements[c.agreement].title, c.section, c.page))} · ${evLink(c.url, T.pdf)}</p></div>`;
+  }
+  if (e.type === 'act') {
+    const a = d.acts[e.id];
+    return `<div class="ev ev-act"><p>${esc(T.actOn(fmtDate(a.date)))} ${bidi(a.he)}</p>
+      <ul class="ev-sources">${a.sources.map((s) => `<li class="source small">${evLink(s.url, s.label)}</li>`).join('')}</ul></div>`;
+  }
+  if (e.type === 'government') {
+    const g = d.government;
+    const v = g.vote;
+    return `<div class="ev ev-gov"><p>${bidi(T.gov(g.number, fmtDate(g.swornIn), partyList(g.members), partyList(g.supporters), partyList(g.abstainers)))}</p>
+      <p class="seat-fig">${keepWhole(S.gov.actual(fmtDate(v.date), v.for, v.against, v.abstained, v.absent))}</p>
+      <p class="source small">${govSources(g.sources)}</p></div>`;
+  }
+  if (e.type === 'vote') return `<div class="ev ev-vote"><p>${bidi(e.he)}</p><p class="source small">${evLink(e.url, S.gov.protocol)}</p></div>`;
+  return '';
+}
+
+function promiseItem(it, pid) {
+  if (!isResults()) return '';
+  const T = S.promises;
+  const q = { quote: it.quote, quoteTranslation: it.quoteTranslation, quoteTranslatedBy: it.quoteTranslatedBy,
+    quoteBy: it.speaker === party(pid)?.name ? null : it.speaker, quoteChannel: null, sourceUrl: it.sourceUrl, sourceType: null, sourceDate: it.date };
+  const extra = [it.decided ? T.decided(fmtDate(it.decided)) : '', it.kindDecided ?? ''].filter(Boolean).map((x) => ` <span class="muted">${bidi(x)}</span>`).join('');
+  const reason = `<span class="promise-reason">${bidi(fillTokens(it.reason))}</span>${extra}`;
+  const blocks = [
+    ...(it.minority || it.dependence ? [seatSourceLine()] : []),
+    ...(it.minority ? [`<p class="seat-fig">${keepWhole(T.minority(it.minority.membersSeats))}</p>`] : []),
+    ...(it.dependence ?? []).map((x) => `<p class="seat-fig">${keepWhole(T.dependence(name(x.party), x.computed.for, x.computed.against, x.computed.needed, x.recorded.for, x.recorded.against, x.recorded.needed))}</p>`),
+    ...(it.dueDate ? [`<p>${esc(T.due(fmtDate(it.dueDate)))}</p>`] : []),
+    ...it.evidence.map(promiseEvidence),
+    ...(it.conflict ? [`<div class="ev ev-conflict"><p>${bidi(it.conflict.he)}</p><p class="muted small">${esc(T.conflictSources)}</p>
+      <ul class="ev-sources">${it.conflict.sources.map((s) => `<li class="source small">${evLink(s.url, s.outlet)}</li>`).join('')}</ul></div>`] : []),
+  ];
+  return `<li class="promise" data-id="${esc(it.id)}" data-kind="${esc(it.kind)}" data-date="${esc(it.date)}">
+    <blockquote>${quoteHtml(q)}<p class="q-by">${bidi(quoteAttribution(q, name(pid), S))}</p></blockquote>
+    <p class="source"><a href="${esc(it.sourceUrl)}" rel="noopener" target="_blank">${esc(T.source)}</a></p>
+    ${it.status ? `<p class="promise-status"><span class="tag tag-status">${esc(T.status[C.PROMISE_STATUSES.indexOf(it.status)])}</span></p>`
+      : `<p class="promise-none"><span class="tag tag-none">${esc(T.noLabel)}</span> ${reason}</p>`}
+    ${blocks.length ? `<details class="promise-ev"><summary>${esc(T.evidence)}</summary>
+      <div class="promise-ev-body">${it.status ? `<p>${reason}</p>` : ''}${blocks.join('')}</div></details>` : ''}
+  </li>`;
+}
+
+function promisesHtml(pid) {
+  const T = S.promises;
+  const d = promisesData;
+  const groups = C.promisesFor(d, pid);
+  const head = `<h3 id="promises-h">${esc(T.title)}</h3>`;
+  if (!groups.length) return `<section class="promises" aria-labelledby="promises-h">${head}<p class="promises-empty">${esc(T.none(name(pid)))}</p></section>`;
+  const mk = d.mkNotes[pid] ?? [];
+  const related = d.relatedStatements[pid] ?? [];
+  return `<section class="promises" aria-labelledby="promises-h">${head}
+    <p class="muted small promises-asof">${esc(T.asOf)}<time datetime="${esc(d.asOf)}">${esc(fmtDate(d.asOf))}</time> · <a href="#promises-rule" data-act="close-sheet">${esc(T.howLink)}</a></p>
+    <p class="note note-soft promises-asym">${esc(T.asymmetry)}</p>
+    ${groups.map((g) => `<h4 class="promise-kind">${esc(T.kinds[g.kind])}</h4>
+    <ol class="promise-list">${g.items.map((it) => promiseItem(it, pid)).join('')}</ol>`).join('')}
+    ${mk.length ? `<h4>${esc(T.mkTitle)}</h4>
+    <ul class="promise-mk">${mk.map((n) => `<li><strong>${esc(n.mk)}:</strong> ${bidi(n.he)} <span class="source small">${evLink(n.url, T.source)}</span></li>`).join('')}</ul>
+    <p class="muted small">${esc(T.mkNote)}</p>` : ''}
+    ${related.length ? `<h4>${esc(T.relatedTitle)}</h4>${related.map((s) => `<div class="promise-related">
+      <blockquote>${s.exchange.map((x) => `<p class="q-text"><strong>${esc(x.speaker)}:</strong> ״${esc(x.text)}״</p>`).join('')}
+      <p class="q-by">${bidi(`${s.channel}, ${fmtDate(s.date)}, ${s.time}`)}</p></blockquote>
+      <p class="source small">${evLink(s.url, T.source)}</p><p class="muted small">${bidi(s.note)}</p></div>`).join('')}` : ''}
+  </section>`;
+}
+
 function partySheet(pid, compareWith = '') {
   const p = party(pid);
   const options = ctx.parties.filter((x) => x.id !== pid)
@@ -1609,7 +1719,7 @@ function partySheet(pid, compareWith = '') {
       <select data-act="compare" data-id="${pid}"><option value="">${esc(S.pair.choose)}</option>${options}</select>
     </label>
     ${isResults() && ctx.passed(pid) ? `<p><button type="button" class="btn btn-ghost closest-open" data-act="closest" data-id="${pid}" data-key="closest-open">${esc(S.closest.button(p.name))}</button></p>` : ''}
-    ${compareWith ? pairHtml(pid, compareWith) : `<h3>${esc(S.sheet.partyProfile)}</h3>${profileHtml(pid)}`}`);
+    ${compareWith ? pairHtml(pid, compareWith) : `<h3>${esc(S.sheet.partyProfile)}</h3>${profileHtml(pid)}${promisesSection(pid)}`}`);
 }
 
 // ---------- views & routing ----------
@@ -1773,6 +1883,17 @@ function onClick(e) {
       break;
     case 'closest':
       closestSheet(id);
+      break;
+    case 'promises-he':
+      // The English sheet's one line (#74): the same sheet, in Hebrew. The sheet closes first, as for the toggle.
+      closeSheet(() => {
+        setLanguage('he');
+        renderChrome();
+        writeUrl();
+        render();
+        partySheet(id);
+        $('#sheet h3#promises-h, #sheet .promises')?.scrollIntoView();
+      });
       break;
     case 'closest-back':
       partySheet(id);

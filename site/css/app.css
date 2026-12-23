@@ -624,3 +624,33 @@ details.start-from[open] { padding-block-end: 10px; }
 .gov-vote p { margin-block: 4px 0; }
 .gov-start { margin-block: 0 12px; }
 .gov-start .preset { inline-size: 100%; text-align: start; }
+
+/* The promise tracker (#74), at the end of the party sheet. One neutral style for every label: the severity colors
+   encode distance only. Each label is text, never color alone. */
+.promises { margin-block-start: 20px; border-block-start: 1px solid var(--line); padding-block-start: 12px; }
+.promises.is-loading { min-block-size: 120px; }
+.promises-asym { margin-block: 8px 4px; }
+.promise-kind { margin-block: 18px 4px; font-size: 1rem; }
+.promise-list { list-style: none; margin: 0; padding: 0; }
+.promise { border-block-start: 1px solid var(--line); padding-block: 10px; }
+.promise:first-child { border-block-start: 0; }
+.promise-status, .promise-none { margin-block: 6px; }
+.tag-status { background: var(--card); color: var(--fg); border: 1px solid var(--fg); font-weight: 600; }
+.tag-none { background: transparent; color: var(--muted); border: 1px dashed var(--muted); }
+details.promise-ev > summary { cursor: pointer; font-weight: 600; color: var(--accent); padding-block: 10px; min-block-size: 44px; box-sizing: border-box; }
+.promise-ev-body { padding-inline-start: 10px; border-inline-start: 3px solid var(--line); }
+.promise-ev-body > p, .ev { margin-block: 8px; }
+.ev blockquote { margin-block: 4px; }
+/* Stacked source links: each row is a 44px target, so the links' 48px hit areas (.source a::after) don't overlap. */
+.ev-sources { list-style: none; margin: 4px 0; padding: 0; }
+.ev-sources > li { min-block-size: 44px; }
+/* The section's other links (the asOf line's "how", the results source line before a seat figure) get the same 48px
+   hit area. Their lines are padded so the area stays clear of the summary and the neighbouring rows. */
+.promises-asof, .promise-ev-body > .seat-src { padding-block: 14px; margin-block: 0; }
+.promises-asof a, .promise-ev-body > .seat-src a { position: relative; }
+.promises-asof a::after, .promise-ev-body > .seat-src a::after { content: ''; position: absolute; inset-block: calc(50% - 24px); inset-inline: -6px; }
+.promise-mk { padding-inline-start: 18px; }
+.promise-mk > li { margin-block: 6px; }
+.promise-related { margin-block: 8px; }
+.promise-labels { list-style: none; padding-inline-start: 0; }
+.promise-labels > li { margin-block: 6px; }
