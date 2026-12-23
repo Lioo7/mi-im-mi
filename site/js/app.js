@@ -300,6 +300,8 @@ function renderMethod() {
         <ol class="axis-list">${['-2', '-1', '0', '1', '2'].map((k) => `<li>${esc(t.axis[k])}</li>`).join('')}</ol>
       </details>`).join('')}`)}
 
+    ${isResults() ? group('promises', G.promises, promisesMethodHtml()) : ''}
+
     ${group('data', G.data, `
     ${M.translation ? `<h3>${esc(M.translationTitle)}</h3><p>${esc(M.translation)}</p>` : ''}
     <h3>${esc(M.coverageTitle)}</h3>
@@ -349,6 +351,23 @@ function renderMethod() {
     <p class="method-end"><strong>${esc(M.corrections)}</strong> <a href="mailto:lioz.akirav@gmail.com"><bdi>lioz.akirav@gmail.com</bdi></a></p>
     <p class="muted">${esc(M.updated(fmtDate(meta.dataUpdated)))}</p>`;
   for (const id of wasOpen) { const d = document.getElementById(id); if (d) /** @type {HTMLDetailsElement} */ (d).open = true; }
+}
+
+// Method page, results mode (#74): the promise tracker's rules, in plain words. The asymmetry sentence is the same as at
+// the top of the sheet's section; #promises-rule is where the sheet's "how the labels are set" link lands.
+function promisesMethodHtml() {
+  const T = S.promises;
+  const M = T.method;
+  const para = (/** @type {string[]} */ [b, t]) => `<p><strong>${esc(b)}</strong> ${bidi(t)}</p>`;
+  return `<p class="note note-soft">${esc(T.asymmetry)}</p>
+    ${para(M.collected)}${para(M.shown)}${para(M.basis)}
+    <section id="promises-rule" class="anchor" tabindex="-1">
+      <p><strong>${esc(M.labelsTitle)}</strong></p>
+      <ul class="promise-labels">${M.labels.map(([l, t]) => `<li><span class="tag tag-status">${esc(l)}</span> ${esc(t)}</li>`).join('')}</ul>
+      <p><strong>${esc(M.rulesTitle)}</strong></p>
+      <ul>${M.rules.map(([l, t]) => `<li><strong>${esc(l)}:</strong> ${bidi(t)}</li>`).join('')}</ul>
+    </section>
+    ${para(M.mk)}`;
 }
 
 // A method anchor (#power, #privacy, a group's id…): open the group that holds it (or the group itself), scroll to it, and
