@@ -814,29 +814,44 @@ function urlsIn(v, path, out) {
   }
 }
 
+// A reason must say why, for this promise: these say nothing about it, so a build with one of them fails (#74).
+const GENERIC_REASONS = [/^לא נבחן/, /אין מעשה של המפלגה/, /^אין סימון/, /בדיקה עצמאית/, /^אי אפשר לקבוע/, /כללית מדי, כך שסעיף/];
+const PENDING = 'טרם הגיע המועד', PASSED = 'המועד עבר', UNKNOWN = 'אי אפשר לקבוע';
+
 /**
  * site/data/promises.json, built by scripts/build-promises.mjs (never by hand).
- * @param {Rec | null} data @param {{ parties: Rec[], scenarios: Rec | null, agreementText?: ((dir: string) => string | null) | null }} ctx
+ * @param {Rec | null} data
+ * @param {{ parties: Rec[], topics?: Rec[], scenarios: Rec | null, meta?: Rec | null, agreementText?: ((dir: string) => string | null) | null }} ctx
  * @returns {string[]}
  */
-export function validatePromises(data, { parties, scenarios, agreementText = null }) {
+export function validatePromises(data, { parties, topics, scenarios, meta = null, agreementText = null }) {
   if (data == null) return [];
   /** @type {string[]} */
   const errors = [];
   const pids = new Set(parties.map((p) => p.id));
   if (!isDate(data.asOf)) errors.push('promises: asOf must be YYYY-MM-DD');
   if (JSON.stringify(data.government) !== JSON.stringify(scenarios?.government)) errors.push('promises: government must equal scenarios.json → government');
-  const clauses = data.clauses ?? {}, acts = data.acts ?? {}, agreements = data.agreements ?? {};
-  for (const [id, c] of Object.entries(clauses)) {
-    if (!agreements[c.agreement]) errors.push(`promises clause ${id}: unknown agreement ${c.agreement}`);
-    if (typeof c.text !== 'string' || !c.text.trim() || typeof c.section !== 'string' || !Number.isInteger(c.page)) errors.push(`promises clause ${id}: needs text, section and page`);
-    if (agreementText) {
-      const full = agreementText(agreements[c.agreement]?.dir ?? c.agreement);
-      if (full != null && !normalizeClause(cleanAgreementText(full)).includes(normalizeClause(c.text))) errors.push(`promises clause ${id}: text is not in the agreement's text layer`);
-    }
-  }
-  for (const [id, a] of Object.entries(acts)) {
-    if (!isDate(a.date) || typeof a.he !== 'string' || !a.he.trim() || !a.sources?.length) errors.push(`promises act ${id}: needs date, he and sources`);
+  /** @param {string} at @param {unknown} text */
+  const tokens = (at, text) => {
+    if (typeof text !== 'string') return;
+    for (const t of text.matchAll(TOKEN)) if (t[1] !== 'party' || !pids.has(t[2])) errors.push(`${at}: bad token {${t[1]}:${t[2]}}`);
+    if (/[{}]/.test(text.replace(TOKEN, ''))) errors.push(`${at}: a brace outside a {party:<id>} token`);
+  };
+  const evidence = data.evidence ?? {}, agreements = data.agreements ?? {};
+  for (const [id, e] of Object.entries(evidence)) {
+    const at = `promises evidence ${id}`;
+    if (typeof e.he !== 'string' || !e.he.trim() || !e.url) errors.push(`${at}: needs he and url`);
+    tokens(at, e.he);
+    // Words known only from the media are never a clause checked against an agreement, and say so themselves.
+    if (e.media && (e.clause || !/מהתקשורת/.test(e.he))) errors.push(`${at}: text from the media can't be a clause, and must say it is from the media`);
+    if (!e.clause) continue;
+    const c = e.clause;
+    if (!agreements[c.agreement]) { errors.push(`${at}: unknown agreement ${c.agreement}`); continue; }
+    if (typeof c.section !== 'string' || !Number.isInteger(c.page)) errors.push(`${at}: a clause needs its section and page`);
+    const quoted = [...String(e.he).matchAll(/״([^״]+)״/g)].map((m) => m[1]).filter((q) => q.length > 3);
+    if (!quoted.length) errors.push(`${at}: a clause must be quoted`);
+    const full = agreementText?.(agreements[c.agreement].dir ?? c.agreement);
+    if (full != null) for (const q of quoted) if (!normalizeClause(cleanAgreementText(full)).includes(normalizeClause(q))) errors.push(`${at}: "${q}" is not in the agreement's text layer`);
   }
   const seen = new Set();
   const items = data.items ?? [];
@@ -846,29 +861,32 @@ export function validatePromises(data, { parties, scenarios, agreementText = nul
     seen.add(it.id);
     if (!pids.has(it.party)) errors.push(`${at}: unknown party ${it.party}`);
     if (!PROMISE_KINDS.includes(it.kind)) errors.push(`${at}: bad kind ${it.kind}`);
+    if (it.topic != null && topics && !topics.some((t) => t.id === it.topic)) errors.push(`${at}: unknown topic ${it.topic}`);
     if (!isDate(it.date) || it.date > data.asOf) errors.push(`${at}: date must be YYYY-MM-DD, not after asOf`);
     if (typeof it.quote !== 'string' || !it.quote.trim() || typeof it.speaker !== 'string' || !it.speaker.trim()) errors.push(`${at}: needs quote and speaker`);
-    if (it.status !== null && !PROMISE_STATUSES.includes(it.status)) errors.push(`${at}: bad status ${it.status}`);
+    if (!PROMISE_STATUSES.includes(it.status)) errors.push(`${at}: bad status ${it.status}`);
     if (typeof it.reason !== 'string' || !it.reason.trim()) errors.push(`${at}: needs a reason`);
-    for (const t of (it.reason ?? '').matchAll(TOKEN)) if (t[1] !== 'party' || !pids.has(t[2])) errors.push(`${at}: bad token {${t[1]}:${t[2]}}`);
-    if (/[{}]/.test((it.reason ?? '').replace(TOKEN, ''))) errors.push(`${at}: a brace outside a {party:<id>} token`);
+    else if (GENERIC_REASONS.some((re) => re.test(it.reason))) errors.push(`${at}: a generic reason, say what is missing for this promise`);
+    for (const k of ['reason', 'note', 'context']) tokens(at, it[k]);
     if (it.quoteTranslation && it.quoteTranslatedBy == null) errors.push(`${at}: a translation needs quoteTranslatedBy`);
     const ev = it.evidence ?? [];
-    for (const e of ev) {
-      const ok = e.type === 'government' || (e.type === 'clause' && clauses[e.id]) || (e.type === 'act' && acts[e.id]) || (e.type === 'vote' && e.url);
-      if (!ok) errors.push(`${at}: evidence ${JSON.stringify(e)} does not resolve`);
-    }
-    // No source, no status.
-    if (it.status !== null && !ev.length) errors.push(`${at}: status ${it.status} without evidence`);
-    if (it.status === 'טרם הגיע המועד' || it.status === 'המועד עבר') {
+    for (const e of ev) if (!evidence[e]) errors.push(`${at}: evidence ${e} does not resolve`);
+    // No source, no label.
+    if (it.status !== UNKNOWN && !ev.length) errors.push(`${at}: status ${it.status} without evidence`);
+    if (it.status === PENDING || it.status === PASSED) {
       if (!isDate(it.dueDate)) errors.push(`${at}: ${it.status} needs a dueDate`);
-      else if ((data.asOf < it.dueDate) !== (it.status === 'טרם הגיע המועד')) errors.push(`${at}: ${it.status} does not match asOf ${data.asOf} and dueDate ${it.dueDate}`);
+      else if ((data.asOf < it.dueDate) !== (it.status === PENDING)) errors.push(`${at}: ${it.status} does not match asOf ${data.asOf} and dueDate ${it.dueDate}`);
     }
   });
   const sorted = [...items].sort(promiseOrder);
-  if (sorted.some((x, i) => x !== items[i])) errors.push('promises: items must be in the mechanical order (kind, then date, then id)');
+  if (sorted.some((x, i) => x !== items[i])) errors.push('promises: items must be in the mechanical order (newest first, then id)');
   for (const [p] of Object.entries(data.mkNotes ?? {})) if (!pids.has(p)) errors.push(`promises mkNotes: unknown party ${p}`);
   for (const [p] of Object.entries(data.relatedStatements ?? {})) if (!pids.has(p)) errors.push(`promises relatedStatements: unknown party ${p}`);
+  // meta.json names the parties with items, so a sheet knows whether to show its link without loading this file.
+  if (meta) {
+    const want = parties.map((p) => p.id).filter((id) => items.some((/** @type {Rec} */ i) => i.party === id));
+    if (JSON.stringify(meta.promiseParties) !== JSON.stringify(want)) errors.push(`meta.json: promiseParties must be the parties with items, ${JSON.stringify(want)}`);
+  }
   // No counts, totals or scores in the data.
   const keys = JSON.stringify(data).match(/"(count|counts|total|totals|score|scores)"\s*:/g);
   if (keys) errors.push(`promises: no count, total or score keys (${[...new Set(keys)].join(' ')})`);

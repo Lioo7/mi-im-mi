@@ -13,5 +13,21 @@
   "resultsSourceUrl": "https://votes26.bechirot.gov.il/",
   "en": {
     "resultsStatus": "Official results of the Central Elections Committee, submitted to the President on 4 Nov 2026"
-  }
+  },
+  "promiseParties": [
+    "likud",
+    "yashar",
+    "together",
+    "democrats",
+    "joint-list",
+    "otzma-yehudit",
+    "shas",
+    "utj",
+    "yisrael-beiteinu",
+    "religious-zionism",
+    "raam",
+    "kalkalit",
+    "zehut",
+    "amcha-yisrael"
+  ]
 }

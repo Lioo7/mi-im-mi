@@ -19,7 +19,7 @@ const errors = [
   ...validateGovernment(meta, scenarios, parties, results),
   ...validateRecommendations(meta, recommendations, parties, results),
   ...validateEnglish({ parties, meta, results, scenarios, recommendations }),
-  ...validatePromises(promises, { parties, scenarios, agreementText }),
+  ...validatePromises(promises, { parties, topics, scenarios, meta, agreementText }),
   ...(() => {
     // The public evidence files, and research/merged.json where it exists, must match the live positions (#40).
     const ev = join(ROOT, 'docs', 'research', 'evidence');

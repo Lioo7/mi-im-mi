@@ -798,12 +798,12 @@ export function moveLegacyState({ search, hash }) {
 // `pair` (the pair view's slots) is written only when given; the caller passes it on the pair route alone.
 /**
  * @param {Context} ctx @param {State} state @param {string} route @param {string} [search] @param {string} [lang]
- * @param {(string | null)[]} [pair]
+ * @param {(string | null)[]} [pair] @param {string} [params] the tracker's filter (trackerParams), on its route alone
  */
-export function locationFor(ctx, state, route, search = '', lang = 'he', pair = []) {
+export function locationFor(ctx, state, route, search = '', lang = 'he', pair = [], params = '') {
   const s = serializeState(ctx, state);
   const ids = pair.filter(Boolean);
-  const extra = [ids.length ? `p=${ids.join(',')}` : '', lang === 'he' ? '' : `l=${lang}`].filter(Boolean).join('&');
+  const extra = [ids.length ? `p=${ids.join(',')}` : '', params, lang === 'he' ? '' : `l=${lang}`].filter(Boolean).join('&');
   return `${search}#${route}${s}${extra ? `${s ? '&' : '?'}${extra}` : ''}`;
 }
 
@@ -900,24 +900,41 @@ export function powerIndices(ctx, quota = 61) {
 }
 
 // ---------- promises (#74) ----------
-// The promise tracker's statuses, and the kinds in their display order: A (who they will sit with), B (who the
-// government will rely on), C (policy), D (an admission after the election).
-export const PROMISE_STATUSES = ['קוימה', 'הופרה', 'טרם הגיע המועד', 'המועד עבר'];
+// The promise tracker's labels by their key in the page's address, in the fixed order of its filter. 'passed' is used
+// only by an item whose date has come and which has no new label yet, so the page doesn't list it while no item has it.
+/** @type {Record<string, string>} */
+export const PROMISE_LABELS = { kept: 'קוימה', broken: 'הופרה', disputed: 'שנוי במחלוקת', unknown: 'אי אפשר לקבוע', pending: 'טרם הגיע המועד', passed: 'המועד עבר' };
+export const PROMISE_STATUSES = Object.values(PROMISE_LABELS);
+// A (who they will sit with), B (who the government will rely on), C (policy), D (an admission after the election).
 export const PROMISE_KINDS = ['A', 'B', 'C', 'D'];
+// How many items the page shows at first, and adds with each "show more".
+export const PROMISES_PAGE = 20;
+// The filter's extra topic: A and B are about the government's make-up, whatever topic the words also touch.
+export const PROMISE_GOV_TOPIC = 'government';
+/** @param {{ kind: string, topic?: string | null }} it */
+export const promiseTopic = (it) => (it.kind === 'A' || it.kind === 'B' ? PROMISE_GOV_TOPIC : it.topic ?? null);
 
-// The one mechanical order (stated on the method page): by kind, then by date (oldest first), then by id. Never by
-// status: the status is not read here.
-/** @param {{ kind: string, date: string, id: string }} a @param {{ kind: string, date: string, id: string }} b */
-export const promiseOrder = (a, b) => PROMISE_KINDS.indexOf(a.kind) - PROMISE_KINDS.indexOf(b.kind)
-  || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+// The one mechanical order (stated on the method page): newest first, then by id. Never by label: it is not read here.
+/** @param {{ date: string, id: string }} a @param {{ date: string, id: string }} b */
+export const promiseOrder = (a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-// A party's verified commitments, grouped by kind in that order (kinds with no item are left out). Empty for a party
-// with none.
+/** @typedef {{ party: string | null, label: string | null, topic: string | null }} TrackerFilter */
 /**
- * @template {{ kind: string, date: string, id: string, party: string }} T
- * @param {{ items: T[] }} data @param {string} pid @returns {{ kind: string, items: T[] }[]}
+ * The items a filter keeps, in the mechanical order.
+ * @template {{ kind: string, date: string, id: string, party: string, status: string, topic?: string | null }} T
+ * @param {{ items: T[] }} data @param {TrackerFilter} filter @returns {T[]}
  */
-export function promisesFor(data, pid) {
-  const mine = data.items.filter((i) => i.party === pid).sort(promiseOrder);
-  return PROMISE_KINDS.map((kind) => ({ kind, items: mine.filter((i) => i.kind === kind) })).filter((g) => g.items.length);
+export function filterPromises(data, { party, label, topic }) {
+  return data.items.filter((i) => (!party || i.party === party) && (!label || i.status === PROMISE_LABELS[label]) && (!topic || promiseTopic(i) === topic)).sort(promiseOrder);
 }
+
+// The tracker's filter in the fragment (`#tracker?party=&label=&topic=`). Unknown values are dropped.
+/** @param {string} fragment @param {Iterable<string>} partyIds @param {Iterable<string>} topicIds @returns {TrackerFilter} */
+export function parseTracker(fragment, partyIds, topicIds) {
+  const q = new URLSearchParams(fragment);
+  /** @param {string} k @param {string[]} valid */
+  const one = (k, valid) => { const v = q.get(k); return v && valid.includes(v) ? v : null; };
+  return { party: one('party', [...partyIds]), label: one('label', Object.keys(PROMISE_LABELS)), topic: one('topic', [PROMISE_GOV_TOPIC, ...topicIds]) };
+}
+/** @param {TrackerFilter} filter */
+export const trackerParams = ({ party, label, topic }) => [['party', party], ['label', label], ['topic', topic]].filter(([, v]) => v).map(([k, v]) => `${k}=${v}`).join('&');

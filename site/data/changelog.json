@@ -1,11 +1,11 @@
 {
-  "reviewed": "718541cbdd72239ade8f99ac24d3eb9d9013bb6bc174844f57aa6fade9ff0bfc",
+  "reviewed": "fbe7e5a40fecedc32444021786e38b2a53e264fba13c6044d09b355b919ca055",
   "entries": [
     {
       "date": "2026-12-23",
       "kind": "promises",
-      "he": "נוסף בכרטיס של כל מפלגה: הבטחות מלפני הבחירות מול המעשים המתועדים, נכון ל-23.12.2026, עם המקור והראיה לכל סימון.",
-      "en": "Added to each party's sheet: pre-election promises against the recorded acts, as of 23 Dec 2026, with the source and evidence for each label."
+      "he": "נוסף עמוד: הבטחות מלפני הבחירות מול המעשים המתועדים, נכון ל-23.12.2026, עם המקור לכל הבטחה והסיבה לכל סימון. אפשר לסנן לפי מפלגה, סימון ונושא.",
+      "en": "Added a page: pre-election promises against the recorded acts, as of 23 Dec 2026, with the source of each promise and the reason for each label. It can be filtered by party, label and topic. In Hebrew only for now."
     },
     {
       "date": "2026-12-15",
