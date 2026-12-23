@@ -84,8 +84,9 @@ if (!MODES[MODE] && MODE !== 'all') usage(`unknown mode "${MODE}"`);
 if (base && MODE !== dataMode) usage(`a remote run tests the deployed mode (${dataMode}), not --mode=${MODE}`);
 const SHOTS = args.includes('--shots');
 const LIGHT = args.includes('--light');
-if (LIGHT && opt('only')) usage('--light runs its own sections; leave out --only');
-const ONLY = new Set(LIGHT ? LIGHT_SECTIONS : opt('only')?.split(',') ?? SECTIONS);
+// --light with --only: some of the light sections (a deploy checked in parts, under the host's request limit).
+if (LIGHT && opt('only')?.split(',').some((s) => !LIGHT_SECTIONS.includes(s))) usage(`--light runs only its own sections: ${LIGHT_SECTIONS.join(', ')}`);
+const ONLY = new Set(opt('only')?.split(',') ?? (LIGHT ? LIGHT_SECTIONS : SECTIONS));
 // The view sections run at phone width only in a light run.
 const VIEW_SIZES = LIGHT ? [SIZES[0]] : SIZES;
 for (const s of ONLY) if (!SECTIONS.includes(s)) usage(`unknown section "${s}"`);
