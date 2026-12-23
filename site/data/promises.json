@@ -1381,7 +1381,7 @@
       "rule": "C-joining-clause",
       "decided": null,
       "kindDecided": null,
-      "reason": "תנאי להצטרפות, שסעיף בהסכם ש{party:together} חתמה עליו ממלא אותו, וגם מעשה מתועד.",
+      "reason": "תנאי להצטרפות, שסעיף בהסכם שחתמה עליו {party:together} ממלא אותו, וגם מעשה מתועד.",
       "evidence": [
         {
           "type": "clause",
@@ -2606,7 +2606,7 @@
       "rule": "C-none",
       "decided": null,
       "kindDecided": null,
-      "reason": "זו דרישה, ולא תועד אם הועלתה. התיק ניתן ל{party:democrats} (סעיף 3(א)(1) בהסכם שלהן).",
+      "reason": "זו דרישה, ולא תועד אם הועלתה. התיק ניתן למפלגת {party:democrats} (סעיף 3(א)(1) בהסכם שחתמה עליו).",
       "evidence": [
         {
           "type": "clause",
