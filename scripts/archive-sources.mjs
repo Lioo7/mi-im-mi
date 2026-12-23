@@ -36,7 +36,7 @@ async function archive(url) {
   for (let attempt = 1; attempt <= 4; attempt++) {
     let transient = true;
     try {
-      const res = await fetch(`https://web.archive.org/save/${url}`, { redirect: 'follow', signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'user-agent': 'mi-im-mi source archiver (lioz.akirav@gmail.com)' } });
+      const res = await fetch(`https://web.archive.org/save/${url}`, { redirect: 'follow', signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'user-agent': 'mi-im-mi source archiver (+https://mi-im-mi-2026.netlify.app)' } });
       const final = res.url;
       if (res.ok && SNAPSHOT.test(final)) return { snapshot: final, status: res.status };
       last = `HTTP ${res.status}, final URL ${final}`;
