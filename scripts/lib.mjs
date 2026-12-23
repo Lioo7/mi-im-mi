@@ -750,8 +750,13 @@ const CLAUSE_FIXES = [
   [new RegExp(`(\\d%)(?=[${HEB}])`, 'g'), '$1 '],
   [new RegExp(`([${HEB}])": (?=[${HEB}])`, 'g'), '$1: "'],
 ];
+// Words the text layer split, each checked against the PDF's page image (#74). Only an error of the extraction goes
+// here: what the page itself prints stays, even when it looks wrong (umbrella 25(א)(1), p. 23, prints "בה\,").
+//   umbrella 25(א)(4), p. 23 (Haaretz copy): the page prints "ומעמד אישי;", the text layer has "אי שי".
+/** @type {[string, string][]} */
+const SPLIT_WORDS = [['ומעמד אי שי', 'ומעמד אישי']];
 /** @param {string} text */
-export const normalizeClause = (text) => CLAUSE_FIXES.reduce((t, [re, rep]) => t.replace(re, rep), text);
+export const normalizeClause = (text) => SPLIT_WORDS.reduce((t, [a, b]) => t.split(a).join(b), CLAUSE_FIXES.reduce((t, [re, rep]) => t.replace(re, rep), text));
 
 // An agreement's text as J1 cut its clauses from it (research/audit/tools/j-clauses.mjs, `load`, copied unchanged): the
 // raw pdftotext layer (text.txt) without bidi marks, page headers and list markers, its lines joined. A clause is

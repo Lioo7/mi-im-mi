@@ -49,6 +49,9 @@ test('normalizeClause fixes the mirrored punctuation, and only that', () => {
   assert.equal(normalizeClause('השתתפות המדינה – 75%במוסד מוכר ו 55%-במוסד פטור'), 'השתתפות המדינה – 75% במוסד מוכר ו-55% במוסד פטור');
   assert.equal(normalizeClause('הצעת חוק-יסוד: השירות (להלן": הצעת חוק-היסוד")'), 'הצעת חוק-יסוד: השירות (להלן: "הצעת חוק-היסוד")');
   assert.equal(normalizeClause('לא יאוחר מ 15-ימים מיום'), 'לא יאוחר מ-15 ימים מיום');
+  // A word the text layer split (checked against the page image), and a backslash the page itself prints (kept).
+  assert.equal(normalizeClause('גירושין ומעמד אי שי; הגיור'), 'גירושין ומעמד אישי; הגיור');
+  assert.equal(normalizeClause('אורחות החיים בה\\, הסטטוס'), 'אורחות החיים בה\\, הסטטוס');
   const plain = 'יוקצו 20 מיליון ש״ח לקרן הסיוע ללומדי תורה.';
   assert.equal(normalizeClause(plain), plain);
 });
