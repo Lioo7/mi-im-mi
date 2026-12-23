@@ -300,7 +300,7 @@ function renderMethod() {
         <ol class="axis-list">${['-2', '-1', '0', '1', '2'].map((k) => `<li>${esc(t.axis[k])}</li>`).join('')}</ol>
       </details>`).join('')}`)}
 
-    ${isResults() ? group('promises', G.promises, promisesMod ? promisesMod.methodHtml() : `<p class="muted small">${esc(promisesModFailed ? S.promises.loadError : S.promises.loading)}</p>`) : ''}
+    ${isResults() ? group('promises', G.promises, promisesReady() ? promisesMod.methodHtml() : `<p class="muted small">${esc(promisesModFailed ? S.promises.loadError : S.promises.loading)}</p>`) : ''}
 
     ${group('data', G.data, `
     ${M.translation ? `<h3>${esc(M.translationTitle)}</h3><p>${esc(M.translation)}</p>` : ''}
@@ -1600,8 +1600,10 @@ function refreshClosest(key) {
   d.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus();
 }
 
-// The promise tracker (#74, results mode): js/promises.js, its strings and css/promises.css load only with the first
-// Hebrew party sheet (and data/promises.json), or before the method page. English: one line.
+// The promise tracker (#74, results mode): js/promises.js, its Hebrew strings and css/promises.css load only with the
+// first Hebrew party sheet (and data/promises.json), or before the method page. Each loads once per page load (the
+// promises are kept, and reset only after a failure). English: one line in the sheet, and the method group's strings
+// (js/strings.promises.en.js) load only for an English method page.
 let promisesMod = null;
 let promisesModFailed = false;
 let promisesModLoad = null;
@@ -1627,12 +1629,34 @@ function loadPromisesModule() {
   });
   return promisesModLoad;
 }
-function needsPromisesModule() {
-  if (!isResults() || promisesMod || promisesModFailed) return false;
-  const r = C.parseLocation(location, passedIds(), ctx.parties.map((p) => p.id)).route;
-  return r === 'method' || C.METHOD_ANCHORS.includes(r);
+let promisesEnReady = false;
+let promisesEnLoad = null;
+function loadPromisesEn() {
+  promisesEnLoad ??= import('./strings.promises.en.js').then(({ P }) => {
+    Object.assign(EN.promises, P);
+    promisesEnReady = true;
+    renderMethod();
+  }).catch((err) => {
+    promisesEnLoad = null;
+    throw err;
+  });
+  return promisesEnLoad;
 }
-const awaitPromisesModule = () => loadPromisesModule().catch((err) => { console.error(err); promisesModFailed = true; renderMethod(); });
+// The method group can render in language l: the module, and for English its strings.
+const promisesReady = (l = lang) => Boolean(promisesMod) && (l !== 'en' || promisesEnReady);
+// The language the next route renders in: a full link brings its own, a nav link keeps the current one.
+function routeLang() {
+  const loc = C.parseLocation(location, passedIds(), ctx.parties.map((p) => p.id));
+  return { loc, l: loc.hasParams ? loc.lang : lang };
+}
+function needsPromisesModule(l) {
+  if (!isResults() || promisesModFailed) return false;
+  const { loc, l: next } = routeLang();
+  if (promisesReady(l ?? next)) return false;
+  return loc.route === 'method' || C.METHOD_ANCHORS.includes(loc.route);
+}
+const awaitPromisesModule = (l = routeLang().l) => Promise.all([loadPromisesModule(), ...(l === 'en' ? [loadPromisesEn()] : [])])
+  .catch((err) => { console.error(err); promisesModFailed = true; renderMethod(); });
 let promisesData = null;
 let promisesLoad = null;
 function loadPromises() {
@@ -1757,6 +1781,8 @@ function onClick(e) {
         renderChrome();
         writeUrl();
         render();
+        // On the method page, the promises group needs its strings in the new language (#74): they load, then it fills.
+        if (needsPromisesModule(lang)) awaitPromisesModule(lang);
         // The switch was re-rendered: keep focus on it (now the button for the language just left).
         $('#lang-switch button').focus();
       });

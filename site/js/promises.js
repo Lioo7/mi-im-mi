@@ -1,16 +1,14 @@
 // The promise tracker (#74): the party sheet's "הבטחות מול מעשים" section and the method page's group. Loaded by app.js
 // only when needed (the first party sheet in Hebrew, or the method page, in results mode), together with
-// data/promises.json, so the first screen carries none of it. Its strings come with it and are merged into S.promises.
+// data/promises.json, so the first screen carries none of it. Its Hebrew strings come with it and are merged into
+// S.promises. The English ones (the method group on an English page) are loaded by app.js only for English.
 import { S as HE } from './strings.js';
-import { S as EN } from './strings.en.js';
 import { P as PROMISES_HE } from './strings.promises.js';
-import { P as PROMISES_EN } from './strings.promises.en.js';
 import * as C from './compat.js';
 import { esc, keepWhole } from './html.js';
 import { quoteAttribution } from './links.js';
 
 Object.assign(HE.promises, PROMISES_HE);
-Object.assign(EN.promises, PROMISES_EN);
 
 // app.js's helpers, given once by init(): the current strings and language, and the helpers that read the app's state.
 let app;
