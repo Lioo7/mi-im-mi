@@ -2835,7 +2835,7 @@ try {
   // anywhere in it reads as a count ("N התחייבויות"). Every label has its evidence, visible once opened. The asymmetry
   // sentence and the asOf date are shown. A party with no items gets one plain line (a fetch wrapper drops one party's
   // items, a test fixture). The summary, the stacked source rows and every link (box or hit area) are 44px targets. No
-  // overflow at 360, nor at 360 with 125% text. None of its files (data, module, strings) loads before a sheet opens,
+  // overflow at 360, nor at 360 with 125% text. None of its files (data, module, strings, stylesheet) loads before a sheet opens,
   // and each loads once. English: one line, no fetch of any of them, and its button opens the
   // same sheet in Hebrew. The method group shows the same asymmetry sentence. Polls and hidden: no section, no fetch.
   if (sec('promises')) {
@@ -2854,8 +2854,9 @@ try {
       await evaluate("document.querySelector('#sheet .sheet-close').click()");
       await waitFor(() => evaluate("!document.querySelector('#sheet').open"));
     };
-    // The tracker's files: its data, its module and the module's strings (#74). None loads with the first screen.
-    const PROMISE_FILES = /\/(data\/promises\.json|js\/promises\.js|js\/strings\.promises(\.en)?\.js)$/;
+    // The tracker's files: its data, its module, the module's strings and its stylesheet (#74). None loads with the
+    // first screen.
+    const PROMISE_FILES = /\/(data\/promises\.json|js\/promises\.js|js\/strings\.promises(\.en)?\.js|css\/promises\.css)$/;
     const loaded = () => waitFor(() => evaluate("document.querySelector('#sheet .promises') !== null && !document.querySelector('#sheet .promises[data-pid]')"));
     const allIds = posCtx.he.parties.map((p) => p.id);
     const passed = allIds.filter((id) => posCtx.he.passed(id));
@@ -2945,7 +2946,7 @@ try {
           if (open.smallLinks.length) errors.push(`${at}: links with a target under 44px: ${JSON.stringify(open.smallLinks)}`);
           await closeSheet();
         }
-        for (const f of ['/data/promises.json', '/js/promises.js', '/js/strings.promises.js', '/js/strings.promises.en.js']) {
+        for (const f of ['/data/promises.json', '/js/promises.js', '/js/strings.promises.js', '/js/strings.promises.en.js', '/css/promises.css']) {
           const n = siteRequests.filter((p) => p.endsWith(f)).length;
           if (n !== 1) errors.push(`[${current}] ${f} fetched ${n} times over all the sheets, want once`);
         }

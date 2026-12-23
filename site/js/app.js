@@ -353,8 +353,6 @@ function renderMethod() {
   for (const id of wasOpen) { const d = document.getElementById(id); if (d) /** @type {HTMLDetailsElement} */ (d).open = true; }
 }
 
-// Method page, results mode (#74): the promise tracker's rules, in plain words. The asymmetry sentence is the same as at
-// the top of the sheet's section; #promises-rule is where the sheet's "how the labels are set" link lands.
 // A method anchor (#power, #privacy, a group's id…): open the group that holds it (or the group itself), scroll to it, and
 // move focus there (on first load too), so Tab continues from the target: the group's summary, or the section
 // (tabindex=-1).
@@ -1602,19 +1600,23 @@ function refreshClosest(key) {
   d.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus();
 }
 
-// ---------- promises (#74) ----------
-// "הבטחות מול מעשים" in the party sheet, results mode only (the labels rest on the government in office, which polls
-// and hidden modes ignore). data/promises.json is fetched the first time a party sheet opens, then the placeholder is
-// filled in place. Items are in the one mechanical order (C.promisesFor: kind, date, id), never by status, with no
-// counts. In English, one line until the English version is approved.
-// The promise tracker (#74) lives in js/promises.js with its strings, loaded only when needed: with data/promises.json on
-// the first party sheet in Hebrew, and before the method page in results mode (route() waits for it there, so the page
-// is never shown without its group). The first screen carries none of it.
+// The promise tracker (#74, results mode): js/promises.js, its strings and css/promises.css load only with the first
+// Hebrew party sheet (and data/promises.json), or before the method page. English: one line.
 let promisesMod = null;
 let promisesModFailed = false;
 let promisesModLoad = null;
+function loadPromisesCss() {
+  return new Promise((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'css/promises.css';
+    link.onload = () => resolve(null);
+    link.onerror = () => { link.remove(); reject(new Error('promises.css')); };
+    document.head.append(link);
+  });
+}
 function loadPromisesModule() {
-  promisesModLoad ??= import('./promises.js').then((m) => {
+  promisesModLoad ??= Promise.all([import('./promises.js'), loadPromisesCss()]).then(([m]) => {
     m.init({ S: () => S, bidi, fillTokens, fmtDate, name, party, isResults, quoteHtml, seatSourceLine, govSources });
     promisesMod = m;
     renderMethod();
@@ -1625,13 +1627,11 @@ function loadPromisesModule() {
   });
   return promisesModLoad;
 }
-// Before the method page in results mode: true while its group's module is neither loaded nor failed.
 function needsPromisesModule() {
   if (!isResults() || promisesMod || promisesModFailed) return false;
   const r = C.parseLocation(location, passedIds(), ctx.parties.map((p) => p.id)).route;
   return r === 'method' || C.METHOD_ANCHORS.includes(r);
 }
-// Resolves once the module is loaded, or has failed (the group then shows the error line).
 const awaitPromisesModule = () => loadPromisesModule().catch((err) => { console.error(err); promisesModFailed = true; renderMethod(); });
 let promisesData = null;
 let promisesLoad = null;
@@ -1683,8 +1683,7 @@ let routeToken = 'build';
 
 
 function route(initial = false) {
-  // The method page in results mode waits for the promise tracker's module (its group), then routes again. If the module
-  // can't load, the page shows without it, with the error line in the group.
+  // The method page waits for the promise tracker (#74), then routes again (on failure, its group shows the error).
   if (needsPromisesModule()) { awaitPromisesModule().then(() => route(initial)); return; }
   // A new fragment (a link, an edited address) closes an open sheet. It is on a new entry, so the close doesn't go back.
   if ($('#sheet').open) $('#sheet').close();
@@ -1841,7 +1840,7 @@ function onClick(e) {
       closestSheet(id);
       break;
     case 'promises-he':
-      // The English sheet's one line (#74): the same sheet, in Hebrew. The sheet closes first, as for the toggle.
+      // The English sheet's line (#74): the same sheet in Hebrew.
       closeSheet(() => {
         setLanguage('he');
         renderChrome();
@@ -2041,8 +2040,7 @@ async function main() {
   bind();
   // The shell is shown with the first view (#45), so a shared link lands without a layout shift: from here to the end
   // of route(true) is one task, so nothing paints in between. It is set first because route(true) may move focus
-  // (a method deep link), and a hidden element can't take it. A method deep link in results mode first waits for the
-  // promise tracker's module, so the page is shown once, whole.
+  // (a method deep link), and a hidden element can't take it. A method deep link waits for the promise tracker first.
   if (needsPromisesModule()) await awaitPromisesModule();
   document.documentElement.classList.add('ready');
   route(true);
