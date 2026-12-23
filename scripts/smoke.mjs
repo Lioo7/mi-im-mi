@@ -22,8 +22,11 @@ import { PROD_HOST } from '../site/js/stats.js';
 import { CONTACT_EMAIL } from '../site/js/links.js';
 import { S } from '../site/js/strings.js';
 import { S as EN } from '../site/js/strings.en.js';
-// The promise tracker's module (#74) merges its strings into S.promises and EN.promises on import.
+// The promise tracker's module (#74) merges its Hebrew strings into S.promises on import. app.js merges the English ones
+// only for an English method page: here both are merged, so EN.promises reads as that page does.
 import '../site/js/promises.js';
+import { P as PROMISES_EN } from '../site/js/strings.promises.en.js';
+Object.assign(EN.promises, PROMISES_EN);
 
 // A scenario's source line in one language: "מקורות: <outlet>, <d.m> · <person> ב<outlet>, <d.m> · הכחשת <party>: …" (#34).
 function wantSourceLine(T, sc, lc) {
@@ -2839,8 +2842,11 @@ try {
   // sentence and the asOf date are shown. A party with no items gets one plain line (a fetch wrapper drops one party's
   // items, a test fixture). The summary, the stacked source rows and every link (box or hit area) are 44px targets. No
   // overflow at 360, nor at 360 with 125% text. None of its files (data, module, strings, stylesheet) loads before a sheet opens,
-  // and each loads once. English: one line, no fetch of any of them, and its button opens the
-  // same sheet in Hebrew. The method group shows the same asymmetry sentence. Polls and hidden: no section, no fetch.
+  // and in every page load that opens a Hebrew sheet each loads exactly once, except the English strings, never.
+  // English: one line, no fetch of any of them, and its button opens the same sheet in Hebrew. The method group shows
+  // the same asymmetry sentence, and in English (a direct load, or the language switch on the page) its English one,
+  // with the English strings fetched once and no promises.json. Polls and hidden: the sheet opens with no section, and
+  // no file of the tracker is fetched.
   if (sec('promises')) {
     const P = /** @type {{ asOf: string, items: { kind: string, date: string, id: string, party: string }[] }} */ (loadData().promises);
     const T = S.promises;
@@ -2860,6 +2866,14 @@ try {
     // The tracker's files: its data, its module, the module's strings and its stylesheet (#74). None loads with the
     // first screen.
     const PROMISE_FILES = /\/(data\/promises\.json|js\/promises\.js|js\/strings\.promises(\.en)?\.js|css\/promises\.css)$/;
+    // What a Hebrew sheet loads, and the English strings, which only an English method page needs.
+    const HE_FILES = ['/data/promises.json', '/js/promises.js', '/js/strings.promises.js', '/css/promises.css'];
+    const EN_STRINGS = '/js/strings.promises.en.js';
+    const count = (reqs, f) => reqs.filter((p) => p.endsWith(f)).length;
+    // The requests of each page load: go() always loads afresh, and openSheetOf goes to #build for a party with no button
+    // on the current view (those under the threshold, outside the matrix), so one step can span two loads. A load starts
+    // with the document's own request ('/').
+    const perLoad = (reqs) => reqs.reduce((loads, p) => { if (p === '/' || p === '/index.html') loads.push([]); else loads.at(-1)?.push(p); return loads; }, /** @type {string[][]} */ ([]));
     const loaded = () => waitFor(() => evaluate("document.querySelector('#sheet .promises') !== null && !document.querySelector('#sheet .promises[data-pid]')"));
     const allIds = posCtx.he.parties.map((p) => p.id);
     const passed = allIds.filter((id) => posCtx.he.passed(id));
@@ -2949,9 +2963,12 @@ try {
           if (open.smallLinks.length) errors.push(`${at}: links with a target under 44px: ${JSON.stringify(open.smallLinks)}`);
           await closeSheet();
         }
-        for (const f of ['/data/promises.json', '/js/promises.js', '/js/strings.promises.js', '/js/strings.promises.en.js', '/css/promises.css']) {
-          const n = siteRequests.filter((p) => p.endsWith(f)).length;
-          if (n !== 1) errors.push(`[${current}] ${f} fetched ${n} times over all the sheets, want once`);
+        // Every load in this step opened a Hebrew sheet: in each, every file once, and the English strings never.
+        const loads = perLoad(siteRequests);
+        if (!loads.length) errors.push(`[${current}] no page load recorded`);
+        for (const [i, r] of loads.entries()) {
+          for (const f of HE_FILES) if (count(r, f) !== 1) errors.push(`[${current}] page load ${i + 1} of ${loads.length}: ${f} fetched ${count(r, f)} times, want once`);
+          if (count(r, EN_STRINGS)) errors.push(`[${current}] page load ${i + 1} of ${loads.length}: ${EN_STRINGS} fetched ${count(r, EN_STRINGS)} times on a Hebrew page, want never`);
         }
         siteRequests = null;
       }
@@ -3003,21 +3020,49 @@ try {
       const hh = JSON.parse(he);
       const ybItems = promisesFor(P, 'yisrael-beiteinu').flatMap((g) => g.items).length;
       if (hh.lang !== 'he' || !hh.open || hh.h2 !== posCtx.he.byId.get('yisrael-beiteinu').name || hh.items !== ybItems || /l=en/.test(hh.hash)) errors.push(`[${current}] the Hebrew button: want the same sheet in Hebrew with its ${ybItems} items, got ${he}`);
+      if (count(siteRequests, EN_STRINGS)) errors.push(`[${current}] the Hebrew sheet after the button fetched ${EN_STRINGS}, want never`);
       siteRequests = null;
       // The method page's group: the same asymmetry sentence and the rules' anchor, opened by #promises-rule.
       step('promises-method');
       await go(`${baseUrl}#promises-rule`);
-      await waitFor(() => evaluate("document.querySelector('#method #promises') !== null"));
+      // Shown and routed: the group exists (as its loading line) before main() awaits the module and routes.
+      const routed = "document.documentElement.classList.contains('ready') && document.body.dataset.view === 'method' && document.querySelector('#method #promises') !== null";
+      await waitFor(() => evaluate(routed));
       const m = await evaluate("JSON.stringify({ open: document.querySelector('#method #promises')?.open, asym: document.querySelector('#method #promises .note')?.textContent.trim(), rule: !!document.querySelector('#method #promises #promises-rule') })");
       const mm = JSON.parse(m);
       if (!mm.open || mm.asym !== T.asymmetry || !mm.rule) errors.push(`[${current}] the method page's promises group: ${m}`);
+      // English: the group's strings load for an English method page only, once, on a direct load and after the language
+      // switch on a Hebrew method page (the Hebrew page fetches none of them). promises.json is not needed there.
+      for (const how of ['load', 'switch']) {
+        step(`promises-method-en-${how}`);
+        siteRequests = [];
+        await go(`${baseUrl}#promises-rule${how === 'load' ? '?l=en' : ''}`);
+        await waitFor(() => evaluate(routed));
+        if (how === 'switch') {
+          if (count(siteRequests, EN_STRINGS)) errors.push(`[${current}] the Hebrew method page fetched ${EN_STRINGS}`);
+          await evaluate("document.querySelector('#lang-switch button').click()");
+        }
+        const enAsym = JSON.stringify(EN.promises.asymmetry);
+        await waitFor(() => evaluate(`document.documentElement.lang === 'en' && document.querySelector('#method #promises .note')?.textContent.trim() === ${enAsym}`), 5000).catch(() => {});
+        const g = await evaluate("JSON.stringify({ lang: document.documentElement.lang, open: document.querySelector('#method #promises')?.open, asym: document.querySelector('#method #promises .note')?.textContent.trim() ?? null })");
+        const gg = JSON.parse(g);
+        if (gg.lang !== 'en' || !gg.open || gg.asym !== EN.promises.asymmetry) errors.push(`[${current}] the English method page's promises group: want it open with "${EN.promises.asymmetry}", got ${g}`);
+        if (count(siteRequests, EN_STRINGS) !== 1) errors.push(`[${current}] ${EN_STRINGS} fetched ${count(siteRequests, EN_STRINGS)} times, want once`);
+        if (count(siteRequests, '/data/promises.json')) errors.push(`[${current}] the method page fetched promises.json`);
+        siteRequests = null;
+      }
     } else {
+      // The sheet opens from the matrix (#results with members: polls mode lists no party button on an empty #build), and
+      // has no promises section, and no file of the tracker is fetched, by the sheet or by the method page.
       step('promises-none');
       await setSize(SIZES[0]);
       siteRequests = [];
-      await go(`${baseUrl}#build`);
-      await waitFor(() => evaluate(`document.querySelector('[data-act="party"]') !== null`));
-      await openSheetOf(allIds[0]);
+      const shown = passed.slice(0, 3);
+      await go(`${baseUrl}#results?m=${shown.join(',')}`);
+      await waitFor(() => evaluate("document.querySelector('.party-btn') !== null"));
+      await openSheetOf(shown[0]);
+      // Any fetch the sheet would start has started by now.
+      await settle(300);
       if (await evaluate("!!document.querySelector('#sheet .promises, #sheet .promises-en')")) errors.push(`[${current}] ${MODE} mode: the promises section must not show`);
       if (siteRequests.some((p) => PROMISE_FILES.test(p))) errors.push(`[${current}] ${MODE} mode: a promises file was fetched: ${siteRequests.filter((p) => PROMISE_FILES.test(p)).join(', ')}`);
       await go(`${baseUrl}#method`);
