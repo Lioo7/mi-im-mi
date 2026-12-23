@@ -31,15 +31,17 @@ const SHEETS = [
   ['pair', `#results?${ROLES}`, ['[data-act="pair-sheet"]']],
   // #57: Beyachad's sheet from the landing, with the government's note (results mode only).
   ['party-gov-note', '', ['#matrix .party-btn[data-id="together"]']],
-  // #74: the promise tracker (results mode, Hebrew; elsewhere not shown), with a labelled item's evidence open: the
-  // B-minority item, whose evidence has the seat source line, the government and the recorded vote.
-  ['party-promises', `#results?${ROLES}`, ['#matrix .party-btn[data-id="yisrael-beiteinu"]', '#sheet li.promise[data-id="J038"] details.promise-ev > summary']],
 ];
 // #71: page states scanned as rendered (details left as they are), after the clicks: the supporters/abstainers card
 // collapsed (members alone 61+), and the landing with "הציגו את כל N" expanded (results mode; elsewhere not shown).
 const STATES = [
   ['results-61-collapsed', '#results?m=likud,yashar,together,democrats&o=raam&a=utj', []],
   ['landing-completions-all', '', ['#results [data-act="completions-all"]']],
+  // #74: the promise tracker's page (results mode, Hebrew; elsewhere not shown), with an item's evidence open, and with
+  // a label filter on. The last one is the English page's one line.
+  ['tracker', '#tracker', ['#tracker li.promise details.promise-ev > summary']],
+  ['tracker-filtered', '#tracker?party=yisrael-beiteinu&label=broken', ['#tracker [data-key="tracker-label-broken"]']],
+  ['tracker-en-line', '#tracker', ['#tracker .promises-en']],
   // #72: an expanded pair list whose inquiry row carries the red-line chip (the Democrats' red line).
   ['gap-expanded-red-line', '#results?m=yashar,democrats,raam', ['#results [data-key="gap-inquiry"]']],
 ];

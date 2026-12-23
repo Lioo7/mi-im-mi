@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, statSync, w
 import { join } from 'node:path';
 import { ROOT, loadData, PRESIDENT_HE, PRESIDENT_EN } from './lib.mjs';
 import { sleep, waitFor as waitFor_, serve as serve_, siteHeaders, launchChrome, pageClient, SETTLE_JS } from './browser.mjs';
-import { redLineOwners, recommendationRows, sourceReply, groupRedLines, contextFor, presets, serializeState, parseState, ballotOrder, completions, parseLocation, stateKeysIn, selected, locationFor, closestTo, redLinesCrossed, dependence, neededCount, majorityMargin, investiture, coalitionGroups, analyze, peripheryClashes, pairSummary, matrixCell, addImpact, seatsByPosition, powerIndices, sameRoles, METHOD_ANCHORS, promisesFor, promiseOrder } from '../site/js/compat.js';
+import { redLineOwners, recommendationRows, sourceReply, groupRedLines, contextFor, presets, serializeState, parseState, ballotOrder, completions, parseLocation, stateKeysIn, selected, locationFor, closestTo, redLinesCrossed, dependence, neededCount, majorityMargin, investiture, coalitionGroups, analyze, peripheryClashes, pairSummary, matrixCell, addImpact, seatsByPosition, powerIndices, sameRoles, METHOD_ANCHORS, filterPromises, PROMISE_LABELS, PROMISES_PAGE, promiseOrder } from '../site/js/compat.js';
 import { PROD_HOST } from '../site/js/stats.js';
 // The correction address (#69): from the site's own constant, pinned in test/links.test.mjs.
 import { CONTACT_EMAIL } from '../site/js/links.js';
@@ -703,7 +703,7 @@ try {
       const { url, headers } = m.params.request;
       siteRequests?.push(new URL(url).pathname);
       const carries = (u) => { try { const q = new URL(u).search; return stateKeysIn(q) || partyIds.test(q); } catch { return false; } };
-      const leaked = [url, headers.Referer ?? headers.referer].filter((u) => u && carries(u));
+      const leaked = [url, headers.Referer ?? headers.referer].filter((u) => u && (carries(u) || /[?&](party|label|topic)=/.test(u)));
       const parserLoad = ['Document', 'Stylesheet', 'Script', 'Image'].includes(m.params.type);
       if (leaked.length && !(legacyNav && parserLoad)) errors.push(`[${current}] a ${m.params.type} request to the site carries coalition state: ${leaked.join(' | ')}`);
     }
@@ -2168,13 +2168,13 @@ try {
         // The header's order and text.
         const head = await evaluate(`(() => { const q = (s) => document.querySelector('#results-coalition ' + s);
           // #73: the note after the seats lines (who is in, the count, the vote and its source first).
-          const els = ['.gov-title', '.gov-head > .gov-src', '[data-act="own"]', '.coalition-line', '.seats-compact', '.gov-note'].map(q);
+          const els = ['.gov-title', '.gov-head > .gov-src', '[data-act="own"]', '[data-key="gov-tracker"]', '.coalition-line', '.seats-compact', '.gov-note'].map(q);
           if (els.some((e) => !e)) return { missing: els.map((e, i) => (e ? '' : i)).join('') };
           const inOrder = els.every((e, i) => !i || (els[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
           const t = (e) => e.innerText.replace(/\\s+/g, ' ').trim();
-          return { inOrder, texts: [els[0], els[1], els[2], els[5]].map(t), noteSrc: Boolean(els[5].querySelector('.gov-src a')) }; })()`);
+          return { inOrder, texts: [els[0], els[1], els[2], els[3], els[6]].map(t), noteSrc: Boolean(els[6].querySelector('.gov-src a')) }; })()`);
         // The note ends with its own source (inline, so the header stays short on a small phone).
-        const wantHead = { inOrder: true, texts: [T.gov.title(g.number, T.fmtDate(g.swornIn)), srcLine(T, g.sources, l), T.gov.own, `${fill(g.notes[0][l], l)} ${srcLine(T, g.notes[0].sources, l)}`], noteSrc: true };
+        const wantHead = { inOrder: true, texts: [T.gov.title(g.number, T.fmtDate(g.swornIn)), srcLine(T, g.sources, l), T.gov.own, T.gov.tracker, `${fill(g.notes[0][l], l)} ${srcLine(T, g.notes[0].sources, l)}`], noteSrc: true };
         if (JSON.stringify(head) !== JSON.stringify(wantHead)) errors.push(`[${current}] header: expected ${JSON.stringify(wantHead)}, got ${JSON.stringify(head)}`);
         // The seats card: the CEC line, the count by the lists' seats, the Knesset source, the recorded vote, the link.
         const v = investiture(posCtx[l], st);
@@ -2206,7 +2206,7 @@ try {
         // every size and text size in both languages (#73: no exemption since the note moved below the seats lines).
         for (const [w, hgt] of [[390, 844], [375, 667], [360, 740]]) {
           for (const pct of [100, 125]) {
-            const need = ['#results-coalition .gov-title', '#results-coalition [data-act="own"]', `#results-coalition .seats-compact a[href="${meta.resultsSourceUrl}"]`];
+            const need = ['#results-coalition .gov-title', '#results-coalition [data-act="own"]', '#results-coalition [data-key="gov-tracker"]', `#results-coalition .seats-compact a[href="${meta.resultsSourceUrl}"]`];
             step(`gov-first-screen-${l}@${w}x${hgt}-${pct}%`);
             await setSize({ width: w, height: hgt, mobile: true, dpr: 2 });
             await go(landing(l));
@@ -2637,8 +2637,15 @@ try {
         const a = await ax(sel);
         if (!a || a.name !== want[i][0] || a.desc !== want[i][1]) errors.push(`[${current}] ${sel}: accessible name/description should be "${want[i][0]}" / "${want[i][1]}", got ${JSON.stringify(a)}`);
       }
-      // Cards 1 and 3: the whole card is the target (its line answers a hit), with a visible focus ring around the card.
-      for (const k of ['home-build', 'home-pair']) {
+      // The promise tracker's card (#74), under the three: its title, its line and its accessible name.
+      if (RESULTS) {
+        const tr = await evaluate("(() => { const t = document.querySelector('#task-tracker'); return [t.querySelector('.task-title')?.innerText.trim(), t.querySelector('.task-line')?.innerText.trim(), document.querySelector('#tasks').compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING]; })()");
+        if (JSON.stringify(tr) !== JSON.stringify([T.home.tracker, T.home.trackerLine, 4])) errors.push(`[${current}] the tracker's card, after the others: ${JSON.stringify(tr)}`);
+        const a = await ax('[data-key="home-tracker"]');
+        if (!a || a.name !== T.home.tracker || a.desc !== T.home.trackerLine) errors.push(`[${current}] the tracker's card: accessible name/description ${JSON.stringify(a)}`);
+      }
+      // The cards with a link or a button: the whole card is the target (its line answers a hit), with a visible focus ring around the card.
+      for (const k of ['home-build', 'home-pair', ...(RESULTS ? ['home-tracker'] : [])]) {
         await key('Shift', 16); // a key press first, so focus set by script counts as keyboard focus (:focus-visible)
         const r = await evaluate(`(() => { const el = document.querySelector('[data-key="${k}"]'); const card = el.closest('.task'); const line = card.querySelector('.task-line');
           card.scrollIntoView({ block: 'center' }); const lr = line.getBoundingClientRect(); const hit = document.elementFromPoint(lr.left + lr.width / 2, lr.top + lr.height / 2);
@@ -2838,21 +2845,26 @@ try {
     log('  ✓ phone layout at 360, 390 and 1280 (both languages)');
   }
 
-  // The promise tracker (#74), in every party's sheet. Results mode, Hebrew: the items are exactly the party's in
-  // promises.json, in the one mechanical order (kind, then date, then id: never by status). The section's own text
-  // (headings, summaries, its lines: not the quotes, reasons, dates or evidence) has no digit at all, and no text node
-  // anywhere in it reads as a count ("N התחייבויות"). Every label has its evidence, visible once opened. The asymmetry
-  // sentence and the asOf date are shown. A party with no items gets one plain line (a fetch wrapper drops one party's
-  // items, a test fixture). The summary, the stacked source rows and every link (box or hit area) are 44px targets. No
-  // overflow at 360, nor at 360 with 125% text. None of its files (data, module, strings, stylesheet) loads before a sheet opens,
-  // and in every page load that opens a Hebrew sheet each loads exactly once, except the English strings, never.
-  // English: one line, no fetch of any of them, and its button opens the same sheet in Hebrew. The method group shows
-  // the same asymmetry sentence, and in English (a direct load, or the language switch on the page) its English one,
-  // with the English strings fetched once and no promises.json. Polls and hidden: the sheet opens with no section, and
-  // no file of the tracker is fetched.
+  // The promise tracker's page (#74, #tracker). Results mode, Hebrew: with "show more" pressed to the end it lists
+  // exactly the items of promises.json, and each filter exactly its items, in the one mechanical order (newest first,
+  // then id: never by label). 20 items at first, 20 more each time, focus on the first added one, and a filter starts from the
+  // top again. The page's own text (headings, buttons, summaries, options, what is announced: not the quotes, reasons,
+  // dates or evidence) has no digit, and no text node reads as a count ("N התחייבויות"). The topic options are the topics'
+  // names and nothing else. Every item has its party, quote, speaker and date, source, exactly one label and a reason, and
+  // every label but "can't be determined" has its evidence, visible once opened. The labels differ without color. The
+  // summary, the source rows, the filters and every link (box or hit area) are 44px targets. No overflow at 360, nor with
+  // 125% text. None of the tracker's files (data, module, strings, stylesheet) loads before its page opens, a sheet
+  // included, and in a page load that opens it each loads exactly once, except the English strings, never. The three ways
+  // in (the government card, the home card, the party sheet) and Back from each: the same view, scroll, focus and sheet,
+  // and Back to the page shows as many items as before. A party with no items has no link (a fixture). No filter reaches
+  // the server. English: one line, no fetch, and its button opens the same page in Hebrew. The method group shows the same
+  // asymmetry sentence, and in English (a direct load, or the language switch on the page) its English one, with the
+  // English strings fetched once and no promises.json. Polls and hidden: no card, no link, no page, and no fetch.
   if (sec('promises')) {
-    const P = /** @type {{ asOf: string, items: { kind: string, date: string, id: string, party: string }[] }} */ (loadData().promises);
+    const P = /** @type {{ asOf: string, items: { kind: string, date: string, id: string, party: string, status: string, topic: string | null }[] }} */ (loadData().promises);
     const T = S.promises;
+    const LABEL_KEYS = Object.keys(PROMISE_LABELS);
+    const NO_FILTER = { party: null, label: null, topic: null };
     const openSheetOf = async (id, query = '') => {
       const btn = `document.querySelector('[data-act="party"][data-id="${id}"]')`;
       if (!(await evaluate(`${btn} !== null`))) {
@@ -2867,47 +2879,66 @@ try {
       await waitFor(() => evaluate("!document.querySelector('#sheet').open"));
     };
     // The tracker's files: its data, its module, the module's strings and its stylesheet (#74). None loads with the
-    // first screen.
+    // first screen, and none with a sheet.
     const PROMISE_FILES = /\/(data\/promises\.json|js\/promises\.js|js\/strings\.promises(\.en)?\.js|css\/promises\.css)$/;
-    // What a Hebrew sheet loads, and the English strings, which only an English method page needs.
+    // What the Hebrew page loads, and the English strings, which only an English method page needs.
     const HE_FILES = ['/data/promises.json', '/js/promises.js', '/js/strings.promises.js', '/css/promises.css'];
     const EN_STRINGS = '/js/strings.promises.en.js';
     const count = (reqs, f) => reqs.filter((p) => p.endsWith(f)).length;
-    // The requests of each page load: go() always loads afresh, and openSheetOf goes to #build for a party with no button
-    // on the current view (those under the threshold, outside the matrix), so one step can span two loads. A load starts
-    // with the document's own request ('/').
+    // The requests of each page load: go() always loads afresh, so one step can span several. A load starts with the
+    // document's own request ('/').
     const perLoad = (reqs) => reqs.reduce((loads, p) => { if (p === '/' || p === '/index.html') loads.push([]); else loads.at(-1)?.push(p); return loads; }, /** @type {string[][]} */ ([]));
-    const loaded = () => waitFor(() => evaluate("document.querySelector('#sheet .promises') !== null && !document.querySelector('#sheet .promises[data-pid]')"));
     const allIds = posCtx.he.parties.map((p) => p.id);
     const passed = allIds.filter((id) => posCtx.he.passed(id));
-    const SECTION_JS = `(() => {
-      const s = document.querySelector('#sheet .promises');
-      if (!s) return null;
+    const wantIds = (filter) => filterPromises(P, { ...NO_FILTER, ...filter }).map((i) => i.id);
+    const onPage = "document.documentElement.classList.contains('ready') && document.body.dataset.view === 'tracker' && document.querySelector('#tracker .promise-list, #tracker .promises-empty') !== null";
+    const goTracker = async (query = '') => { await go(`${baseUrl}#tracker${query}`); await waitFor(() => evaluate(onPage)); await settle(150); };
+    const shownIds = () => evaluate("[...document.querySelectorAll('#tracker li.promise')].map((l) => l.dataset.id)");
+    const click = (sel) => evaluate(`document.querySelector(${JSON.stringify(sel)}).click()`);
+    // Chrome keeps 50 history entries a tab and drops the rest, and earlier sections use this tab too: the checks of
+    // Back and of history.length start from an empty history.
+    const freshHistory = () => c.send('Page.resetNavigationHistory');
+    // Presses "show more" to the end: 20 more each time, focus on the first added item.
+    const showAll = async (at, want) => {
+      for (let n = PROMISES_PAGE; ; n += PROMISES_PAGE) {
+        const ids = await shownIds();
+        if (JSON.stringify(ids) !== JSON.stringify(want.slice(0, n))) { errors.push(`${at}: items ${ids.join(',')}, want the first ${n} of ${want.join(',')}`); return; }
+        const more = await evaluate("document.querySelector('#tracker .tracker-more')?.textContent.trim() ?? null");
+        if (more !== (want.length > n ? T.more : null)) errors.push(`${at}: with ${Math.min(n, want.length)} of ${want.length} items shown, the "show more" button is ${JSON.stringify(more)}`);
+        if (more === null || n >= want.length) return;
+        await click('#tracker .tracker-more');
+        const focus = await evaluate('document.activeElement?.dataset?.id ?? null');
+        if (focus !== want[n]) errors.push(`${at}: after "show more" the focus is on ${focus}, want the first added item ${want[n]}`);
+      }
+    };
+    const PAGE_JS = `(() => {
+      const s = document.querySelector('#tracker');
       const own = s.cloneNode(true);
-      own.querySelectorAll('blockquote, .promise-reason, .promise-none .muted, details.promise-ev, time, .promise-mk, .promise-related, .source').forEach((e) => e.remove());
+      own.querySelectorAll('blockquote, .promise-reason, .promise-ev-body, time, .promise-mk, .promise-related, .source, .seat-src, select').forEach((e) => e.remove());
       const lis = [...s.querySelectorAll('li.promise')];
       const h = (e) => Math.round(e.getBoundingClientRect().height);
       return {
-        ids: lis.map((l) => l.dataset.id),
-        keys: lis.map((l) => [l.dataset.kind, l.dataset.date, l.dataset.id]),
-        heads: [...s.querySelectorAll('h3, h4, summary')].map((e) => e.textContent.trim()),
+        keys: lis.map((l) => [l.dataset.date, l.dataset.id]),
+        heads: [...s.querySelectorAll('h1, h2, h3, summary, button')].map((e) => e.textContent.trim()),
         ownText: own.textContent.replace(/\\s+/g, ' ').trim(),
         // Each text node on its own: textContent would glue a date ending one block ("10.12") to the next heading.
         counts: (() => { const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT), out = [];
           for (let n = w.nextNode(); n; n = w.nextNode()) if (/\\d+\\s*(הבטחות|התחייבויות|קוימו|הופרו)/.test(n.nodeValue)) out.push(n.nodeValue.trim().slice(0, 80));
           return out; })(),
+        options: [...s.querySelectorAll('select')].map((x) => [...x.options].map((o) => o.textContent)),
+        labelBtns: [...s.querySelectorAll('.tracker-label')].map((b) => [b.dataset.id, b.textContent.replace(/\\s+/g, ' ').trim(), b.getAttribute('aria-pressed')]),
         asym: s.querySelector('.promises-asym')?.textContent.trim() ?? null,
-        empty: s.querySelector('.promises-empty')?.textContent.trim() ?? null,
         time: s.querySelector('.promises-asof time') ? [s.querySelector('.promises-asof time').getAttribute('datetime'), s.querySelector('.promises-asof time').textContent] : null,
         items: lis.map((l) => ({ id: l.dataset.id,
+          party: l.querySelector('.promise-party')?.textContent.trim() ?? '',
           quote: (l.querySelector('blockquote .q-text')?.textContent.trim().length ?? 0) > 2,
           by: (l.querySelector('.q-by')?.textContent.trim() ?? '') !== '',
           src: /^https?:/.test(l.querySelector(':scope > .source a')?.getAttribute('href') ?? ''),
-          label: !!l.querySelector('.tag-status'),
-          none: !!l.querySelector('.tag-none') && (l.querySelector('.promise-none .promise-reason')?.textContent.trim() ?? '') !== '',
-          ev: !!l.querySelector('details.promise-ev') })),
+          labels: [...l.querySelectorAll('.tag-status')].map((t) => t.textContent.replace(/\\s+/g, ' ').trim()),
+          reason: (l.querySelector('.promise-reason')?.textContent.trim() ?? '') !== '' })),
         summaryH: [...s.querySelectorAll('details.promise-ev > summary')].map(h),
-        rowH: [...s.querySelectorAll('.ev-sources > li')].filter((e) => e.getBoundingClientRect().height > 0).map(h),
+        rowH: [...s.querySelectorAll('.ev > .source')].filter((e) => e.getBoundingClientRect().height > 0).map(h),
+        filterH: [...s.querySelectorAll('.tracker-filters button, .tracker-filters select, .tracker-more')].map(h),
         // Every visible link's target: its own box, or its ::after hit area (.source a::after and the like), at least 44px.
         smallLinks: [...s.querySelectorAll('a')].filter((a) => a.getBoundingClientRect().height > 0).map((a) => {
           const af = getComputedStyle(a, '::after');
@@ -2916,15 +2947,45 @@ try {
         }).filter(([, x]) => x < 44),
       };
     })()`;
-    // Opens every labelled item's evidence and reports what shows in it.
-    const EVIDENCE_JS = `[...document.querySelectorAll('#sheet li.promise')].filter((l) => l.querySelector('.tag-status')).map((l) => {
+    // Opens every item's evidence and reports what shows in it.
+    const EVIDENCE_JS = `[...document.querySelectorAll('#tracker li.promise')].map((l) => {
       const d = l.querySelector('details.promise-ev');
-      if (!d) return { id: l.dataset.id, details: false };
+      const unknown = l.querySelector('.st-unknown') !== null;
+      if (!d) return { id: l.dataset.id, unknown, details: false };
       d.open = true;
       const shown = (e) => e.getBoundingClientRect().height > 0;
-      return { id: l.dataset.id, details: true, blocks: [...d.querySelectorAll('.ev')].filter(shown).length,
+      return { id: l.dataset.id, unknown, details: true, blocks: [...d.querySelectorAll('.ev')].filter(shown).length,
         links: [...d.querySelectorAll('.ev a')].filter((a) => /^https?:/.test(a.getAttribute('href') ?? '') && shown(a)).length };
     })`;
+    const nameOf = (id) => posCtx.he.byId.get(id).name;
+    const checkPage = async (at, { evidence = true } = {}) => {
+      const got = await evaluate(PAGE_JS);
+      const sorted = got.keys.map(([date, id]) => ({ date, id })).sort(promiseOrder).map((x) => [x.date, x.id]);
+      if (JSON.stringify(sorted) !== JSON.stringify(got.keys)) errors.push(`${at}: not in the order newest first, then id`);
+      if (got.asym !== T.asymmetry) errors.push(`${at}: the asymmetry sentence: ${got.asym}`);
+      if (!got.time || got.time[0] !== P.asOf || got.time[1] !== S.fmtDate(P.asOf)) errors.push(`${at}: the asOf date: ${JSON.stringify(got.time)}, want ${P.asOf} shown as ${S.fmtDate(P.asOf)}`);
+      const numbered = got.heads.filter((x) => /\d/.test(x));
+      if (numbered.length) errors.push(`${at}: a heading, button or summary has a number: ${numbered.join(' | ')}`);
+      if (/\d/.test(got.ownText)) errors.push(`${at}: the page's own text has a number: ${got.ownText.match(/.{0,40}\d.{0,40}/)?.[0]}`);
+      if (got.counts.length) errors.push(`${at}: a count on the page: ${got.counts.join(' | ')}`);
+      const wantOptions = [[T.all, ...allIds.filter((id) => P.items.some((i) => i.party === id)).map(nameOf)], [T.all, T.govTopic, ...posCtx.he.topics.map((t) => t.name)]];
+      if (JSON.stringify(got.options) !== JSON.stringify(wantOptions)) errors.push(`${at}: the filters' options ${JSON.stringify(got.options)}, want ${JSON.stringify(wantOptions)}`);
+      for (const it of got.items) {
+        const src = P.items.find((i) => i.id === it.id);
+        if (!it.party || it.party !== nameOf(src.party) || !it.quote || !it.by || !it.src) errors.push(`${at} ${it.id}: needs the party, the quote, the speaker and date line, and the source link: ${JSON.stringify(it)}`);
+        const key = LABEL_KEYS.find((k) => PROMISE_LABELS[k] === src.status);
+        if (JSON.stringify(it.labels) !== JSON.stringify([`${T.icons[key]} ${T.labels[key]}`])) errors.push(`${at} ${it.id}: want exactly one label, "${T.icons[key]} ${T.labels[key]}", got ${JSON.stringify(it.labels)}`);
+        if (!it.reason) errors.push(`${at} ${it.id}: no reason next to the label`);
+      }
+      if (evidence) for (const e of await evaluate(EVIDENCE_JS)) if (e.details ? !e.blocks || !e.links : !e.unknown) errors.push(`${at} ${e.id}: the label's evidence is not visible when opened: ${JSON.stringify(e)}`);
+      const open = await evaluate(PAGE_JS);
+      if (open.summaryH.some((x) => x < 44)) errors.push(`${at}: an evidence summary under 44px: ${open.summaryH.join(',')}`);
+      if (open.rowH.some((x) => x < 44)) errors.push(`${at}: a source row under 44px: ${open.rowH.join(',')}`);
+      if (open.filterH.some((x) => x < 44)) errors.push(`${at}: a filter or "show more" under 44px: ${open.filterH.join(',')}`);
+      if (open.smallLinks.length) errors.push(`${at}: links with a target under 44px: ${JSON.stringify(open.smallLinks)}`);
+    };
+    const setPick = (kind, v) => evaluate(`(() => { const s = document.querySelector('#tracker select[data-kind="${kind}"]'); s.focus(); s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); return document.activeElement?.dataset?.kind; })()`);
+    const LINK = "document.querySelector('#sheet a.sheet-tracker')";
     if (RESULTS && P) {
       for (const size of SIZES) {
         step(`promises-he-${size.tag}`);
@@ -2933,107 +2994,224 @@ try {
         await go(`${baseUrl}#results?m=${passed.join(',')}`);
         await waitFor(() => evaluate("document.querySelector('.party-btn') !== null"));
         await settle(300);
-        // The first screen carries none of it: no promises file before a sheet opens.
-        const early = siteRequests.filter((p) => PROMISE_FILES.test(p));
-        if (early.length) errors.push(`[${current}] loaded before any sheet opened: ${early.join(', ')}`);
+        // The first screen carries none of it, and neither does a sheet: each party with items has its link, and the
+        // section is no longer there.
         for (const id of allIds) {
           await openSheetOf(id);
-          await loaded();
-          const got = await evaluate(SECTION_JS);
-          const want = promisesFor(P, id).flatMap((g) => g.items.map((i) => i.id));
-          const at = `[${current}] ${id}`;
-          if (!got) { errors.push(`${at}: no promises section`); await closeSheet(); continue; }
-          if (JSON.stringify(got.ids) !== JSON.stringify(want)) errors.push(`${at}: items ${got.ids.join(',')}, want every verified item in the mechanical order ${want.join(',')}`);
-          const sorted = [...got.keys].sort((a, b) => promiseOrder({ kind: a[0], date: a[1], id: a[2] }, { kind: b[0], date: b[1], id: b[2] }));
-          if (JSON.stringify(sorted) !== JSON.stringify(got.keys)) errors.push(`${at}: not in the order kind, then date, then id`);
-          if (want.length) {
-            if (got.asym !== T.asymmetry) errors.push(`${at}: the asymmetry sentence: ${got.asym}`);
-            if (!got.time || got.time[0] !== P.asOf || got.time[1] !== S.fmtDate(P.asOf)) errors.push(`${at}: the asOf date: ${JSON.stringify(got.time)}, want ${P.asOf} shown as ${S.fmtDate(P.asOf)}`);
-          } else if (got.empty !== T.none(posCtx.he.byId.get(id).name)) errors.push(`${at}: no items, want the one plain line, got ${got.empty}`);
-          const numbered = got.heads.filter((x) => /\d/.test(x));
-          if (numbered.length) errors.push(`${at}: a heading or summary has a number: ${numbered.join(' | ')}`);
-          if (/\d/.test(got.ownText)) errors.push(`${at}: the section's own text has a number: ${got.ownText.slice(0, 160)}`);
-          if (got.counts.length) errors.push(`${at}: a count in the section: ${got.counts.join(' | ')}`);
-          for (const it of got.items) {
-            if (!it.quote || !it.by || !it.src) errors.push(`${at} ${it.id}: needs the quote, the speaker and date line, and the source link: ${JSON.stringify(it)}`);
-            if (!it.label && !it.none) errors.push(`${at} ${it.id}: no label, so it needs the no-label tag and its reason`);
-            if (it.label && !it.ev) errors.push(`${at} ${it.id}: a label with no evidence disclosure`);
-          }
-          for (const e of await evaluate(EVIDENCE_JS)) if (!e.details || !e.blocks || !e.links) errors.push(`${at} ${e.id}: the label's evidence is not visible when opened: ${JSON.stringify(e)}`);
-          const open = await evaluate(SECTION_JS);
-          if (open.summaryH.some((x) => x < 44)) errors.push(`${at}: an evidence summary under 44px: ${open.summaryH.join(',')}`);
-          if (open.rowH.some((x) => x < 44)) errors.push(`${at}: a stacked source row under 44px: ${open.rowH.join(',')}`);
-          if (open.smallLinks.length) errors.push(`${at}: links with a target under 44px: ${JSON.stringify(open.smallLinks)}`);
+          const sh = await evaluate(`(() => { const a = ${LINK}; const s = document.querySelector('#sheet');
+            return { href: a?.getAttribute('href') ?? null, text: a?.textContent.trim() ?? null, h: a ? Math.round(a.getBoundingClientRect().height) : 0, top: a ? Boolean(a.compareDocumentPosition(s.querySelector('.profile')) & Node.DOCUMENT_POSITION_FOLLOWING) : false, sec: s.querySelector('li.promise, .promises') !== null }; })()`);
+          const w = wantIds({ party: id }).length ? { href: `#tracker?party=${id}`, text: T.ofParty, top: true } : { href: null, text: null, top: false };
+          if (sh.href !== w.href || sh.text !== w.text || sh.top !== w.top || sh.sec || (w.href && sh.h < 44)) errors.push(`[${current}] ${id}: the sheet's link: want ${JSON.stringify(w)} at least 44px high and no section, got ${JSON.stringify(sh)}`);
           await closeSheet();
         }
-        // Every load in this step opened a Hebrew sheet: in each, every file once, and the English strings never.
+        const early = siteRequests.filter((p) => PROMISE_FILES.test(p));
+        if (early.length) errors.push(`[${current}] loaded before the page opened: ${early.join(', ')}`);
+        siteRequests = [];
+        await goTracker();
+        await showAll(`[${current}] all`, wantIds({}));
+        await checkPage(`[${current}] all`);
+        for (const id of allIds) {
+          await setPick('party', id);
+          await showAll(`[${current}] ${id}`, wantIds({ party: id }));
+          await checkPage(`[${current}] ${id}`);
+          const hash = await evaluate('location.hash');
+          if (hash !== `#tracker?party=${id}`) errors.push(`[${current}] ${id}: the address is ${hash}`);
+        }
+        // One load opened the page: every file once, and the English strings never.
         const loads = perLoad(siteRequests);
-        if (!loads.length) errors.push(`[${current}] no page load recorded`);
+        if (loads.length !== 1) errors.push(`[${current}] want one page load, got ${loads.length}`);
         for (const [i, r] of loads.entries()) {
           for (const f of HE_FILES) if (count(r, f) !== 1) errors.push(`[${current}] page load ${i + 1} of ${loads.length}: ${f} fetched ${count(r, f)} times, want once`);
           if (count(r, EN_STRINGS)) errors.push(`[${current}] page load ${i + 1} of ${loads.length}: ${EN_STRINGS} fetched ${count(r, EN_STRINGS)} times on a Hebrew page, want never`);
         }
         siteRequests = null;
       }
-      // The one plain line: a party with no verified items (its items dropped from the response, a test fixture).
-      step('promises-empty');
+      // The filters: the label buttons (the labels in use, in the fixed order, the pressed one told apart without color),
+      // the topics, a combination, a reload, the start from the top, the announcement, and one Back out of all of it.
+      step('promises-filters');
       await setSize(SIZES[0]);
+      await goTracker();
+      const used = LABEL_KEYS.filter((k) => P.items.some((i) => i.status === PROMISE_LABELS[k]));
+      const btns = (await evaluate(PAGE_JS)).labelBtns;
+      const wantBtns = [['', T.all, 'true'], ...used.map((k) => [k, `${T.icons[k]} ${T.labels[k]}`, 'false'])];
+      if (JSON.stringify(btns) !== JSON.stringify(wantBtns)) errors.push(`[${current}] the label buttons ${JSON.stringify(btns)}, want ${JSON.stringify(wantBtns)}`);
+      await freshHistory();
+      const histBefore = await evaluate('history.length');
+      for (const k of used) {
+        await evaluate("document.querySelector('#tracker .tracker-more')?.click()");
+        await evaluate(`(() => { const b = document.querySelector('#tracker [data-key="tracker-label-${k}"]'); b.focus(); b.click(); })()`);
+        const st = await evaluate(`(() => { const s = (e) => { const c = getComputedStyle(e); return [c.borderTopWidth, c.fontWeight]; };
+          const on = [...document.querySelectorAll('#tracker .tracker-label[aria-pressed="true"]')]; const off = document.querySelector('#tracker .tracker-label[aria-pressed="false"]');
+          return { on: on.map((b) => b.dataset.id), style: [s(on[0]), s(off)], hash: location.hash, focus: document.activeElement?.dataset?.id }; })()`);
+        if (JSON.stringify(st.on) !== JSON.stringify([k]) || st.style[0][0] === st.style[1][0] || st.style[0][1] === st.style[1][1] || st.hash !== `#tracker?label=${k}` || st.focus !== k) errors.push(`[${current}] ${k}: want only this button pressed, with another border width and weight, and its filter in the address: ${JSON.stringify(st)}`);
+        await showAll(`[${current}] ${k}`, wantIds({ label: k }));
+        await checkPage(`[${current}] ${k}`, { evidence: false });
+      }
+      const live = await waitFor(async () => (await evaluate("document.querySelector('#live').textContent")) || null).catch(() => null);
+      if (live !== T.updated) errors.push(`[${current}] a filter change announces ${JSON.stringify(live)}, want ${T.updated}`);
+      await click('#tracker [data-key="tracker-clear"]');
+      for (const t of ['government', ...posCtx.he.topics.map((x) => x.id)]) {
+        const focus = await setPick('topic', t);
+        if (focus !== 'topic') errors.push(`[${current}] topic ${t}: the focus left the filter (${focus})`);
+        await showAll(`[${current}] topic ${t}`, wantIds({ topic: t }));
+      }
+      // Party, label and topic together, then a reload keeps them.
+      const pick = P.items.find((i) => i.kind === 'C' && i.status === PROMISE_LABELS.broken);
+      const combo = { party: pick.party, label: 'broken', topic: pick.topic };
+      await setPick('party', combo.party);
+      await setPick('topic', combo.topic);
+      await click('#tracker [data-key="tracker-label-broken"]');
+      await showAll(`[${current}] together`, wantIds(combo));
+      if ((await evaluate('history.length')) !== histBefore) errors.push(`[${current}] the filters added history entries`);
+      const comboHash = await evaluate('location.hash');
+      await evaluate("window.__beforeReload = true; location.reload()").catch(() => {});
+      await waitFor(() => evaluate(`!window.__beforeReload && ${onPage}`).catch(() => false));
+      const after = await evaluate("({ hash: location.hash, picks: [...document.querySelectorAll('#tracker select')].map((s) => s.value), on: document.querySelector('#tracker .tracker-label[aria-pressed=\"true\"]').dataset.id })");
+      if (after.hash !== comboHash || JSON.stringify(after.picks) !== JSON.stringify([combo.party, combo.topic]) || after.on !== 'broken' || JSON.stringify(await shownIds()) !== JSON.stringify(wantIds(combo))) errors.push(`[${current}] a reload should keep the filters: ${JSON.stringify(after)}`);
+      // A filter with no match: one plain line.
+      const none = passed.flatMap((id) => used.map((k) => ({ party: id, label: k }))).find((f) => !wantIds(f).length);
+      await goTracker(`?party=${none.party}&label=${none.label}`);
+      const empty = await evaluate("({ line: document.querySelector('#tracker .promises-empty')?.textContent.trim() ?? null, items: document.querySelectorAll('#tracker li.promise, #tracker .tracker-more').length })");
+      if (empty.line !== T.noMatch || empty.items) errors.push(`[${current}] no match (${none.party}, ${none.label}): want one plain line, got ${JSON.stringify(empty)}`);
+      // The labels without color: each has its own text, icon and frame (the look with every color turned to its lightness).
+      step('promises-labels');
+      await goTracker();
+      await showAll(`[${current}] all`, wantIds({}));
+      const looks = await evaluate(`(() => { const dark = (c) => { const m = c.match(/[\\d.]+/g).map(Number); return m.length > 3 && m[3] === 0 ? 'none' : (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) < 128 ? 'dark' : 'light'; };
+        const out = {}; for (const t of document.querySelectorAll('#tracker .tag-status')) { const c = getComputedStyle(t);
+          out[t.className.match(/st-(\\w+)/)[1]] = [t.querySelector('.st-icon').textContent, dark(c.backgroundColor), c.borderTopStyle, dark(c.borderTopColor), dark(c.borderBottomColor)]; } return out; })()`);
+      const sigs = used.map((k) => JSON.stringify(looks[k]?.slice(1)));
+      if (new Set(sigs).size !== used.length || new Set(used.map((k) => looks[k]?.[0])).size !== used.length) errors.push(`[${current}] the labels must differ without color, in their icon and in their frame: ${JSON.stringify(looks)}`);
+      // A party with no items (dropped from meta.json's list, a test fixture): no link in its sheet.
+      step('promises-empty');
+      const fixture = await c.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const f = window.fetch; window.fetch = (u, ...a) => (String(u).endsWith('data/meta.json')
+        ? f(u, ...a).then((r) => r.json()).then((m) => { m.promiseParties = m.promiseParties.filter((p) => p !== 'likud'); return new Response(JSON.stringify(m), { headers: { 'content-type': 'application/json' } }); })
+        : f(u, ...a)); })()` });
       await go(`${baseUrl}#results?m=${passed.join(',')}`);
       await waitFor(() => evaluate("document.querySelector('.party-btn') !== null"));
-      await evaluate(`(() => { const f = window.fetch; window.fetch = (u, ...a) => (String(u).endsWith('data/promises.json')
-        ? f(u, ...a).then((r) => r.json()).then((d) => { d.items = d.items.filter((i) => i.party !== 'likud'); return new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } }); })
-        : f(u, ...a)); return true; })()`);
-      await openSheetOf('likud');
-      await loaded();
-      const empty = await evaluate(SECTION_JS);
-      if (!empty || empty.empty !== T.none(posCtx.he.byId.get('likud').name) || empty.ids.length || empty.heads.length !== 1) errors.push(`[${current}] a party with no items: want the title and one plain line, got ${JSON.stringify(empty && { empty: empty.empty, ids: empty.ids, heads: empty.heads })}`);
+      for (const [id, want] of [['likud', false], ['shas', true]]) {
+        await openSheetOf(id);
+        if ((await evaluate(`${LINK} !== null`)) !== want) errors.push(`[${current}] ${id}: with ${want ? '' : 'no '}items, its sheet ${want ? 'needs' : 'must not have'} the link`);
+        await closeSheet();
+      }
+      await c.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier });
+      // The ways in, and Back from each.
+      const PLACE = "JSON.stringify([document.body.dataset.view, Math.round(scrollY), document.activeElement?.dataset?.key ?? null, document.querySelector('#sheet').open])";
+      const place = async (want) => (await waitFor(async () => ((await evaluate(PLACE)) === want ? want : null), 3000).catch(() => evaluate(PLACE)));
+      const follow = async (sel) => { await evaluate(`(() => { const a = document.querySelector(${JSON.stringify(sel)}); a.focus({ preventScroll: true }); a.click(); })()`); await waitFor(() => evaluate(onPage)); await settle(200); };
+      const top = async (at) => { const t = JSON.parse(await evaluate("JSON.stringify([Math.round(scrollY), document.activeElement?.id])")); if (t[0] !== 0 || t[1] !== 'tracker-title') errors.push(`${at}: the page should open at its top with its heading focused, got ${JSON.stringify(t)}`); };
+      for (const [how, start, sel, y] of [['government', '', '[data-key="gov-tracker"]', 60], ['home', '#build', '[data-key="home-tracker"]', 120]]) {
+        step(`promises-back-${how}`);
+        await freshHistory();
+        await go(baseUrl + start);
+        await waitFor(() => evaluate(`document.documentElement.classList.contains('ready') && document.querySelector(${JSON.stringify(sel)}) !== null`));
+        await settle(300);
+        await evaluate(`window.scrollTo(0, ${y})`);
+        await settle(100);
+        await follow(sel);
+        await top(`[${current}]`);
+        // Two pages of items, a visit to the rules, and Back: as many items, the same place.
+        await click('#tracker .tracker-more');
+        await settle(100);
+        await evaluate("document.querySelector('#tracker [data-key=\"tracker-how\"]').focus({ preventScroll: true }); window.scrollTo(0, 500)");
+        await settle(100);
+        await click('#tracker [data-key="tracker-how"]');
+        await waitFor(() => evaluate("document.body.dataset.view === 'method'"));
+        await settle(200);
+        await evaluate('history.back()');
+        const wantT = JSON.stringify(['tracker', 500, 'tracker-how', false]);
+        const gotT = await place(wantT);
+        const n = (await shownIds()).length;
+        if (gotT !== wantT || n !== Math.min(2 * PROMISES_PAGE, P.items.length)) errors.push(`[${current}] Back to the page: want ${wantT} with two pages of items, got ${gotT} with ${n}`);
+        // A filter change adds no entry: one Back leaves the page.
+        await click('#tracker [data-key="tracker-label-kept"]');
+        await evaluate('history.back()');
+        const wantB = JSON.stringify([how === 'home' ? 'build' : 'results', y, how === 'home' ? 'home-tracker' : 'gov-tracker', false]);
+        const gotB = await place(wantB);
+        if (gotB !== wantB) errors.push(`[${current}] Back from the page: want ${wantB}, got ${gotB}`);
+      }
+      step('promises-back-sheet');
+      await freshHistory();
+      await go(`${baseUrl}#results?m=${passed.join(',')}`);
+      await waitFor(() => evaluate("document.querySelector('.party-btn') !== null"));
+      await settle(300);
+      await evaluate("(() => { const b = document.querySelector('.party-btn[data-id=\"yisrael-beiteinu\"]'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); b.focus({ preventScroll: true }); })()");
+      await settle(200);
+      const yBefore = await evaluate('Math.round(scrollY)');
+      await openSheetOf('yisrael-beiteinu');
+      await follow('#sheet a.sheet-tracker');
+      const from = await evaluate("[document.querySelector('#sheet').open, new URLSearchParams(location.hash.split('?')[1]).get('party')]");
+      if (JSON.stringify(from) !== JSON.stringify([false, 'yisrael-beiteinu'])) errors.push(`[${current}] the sheet's link should close it and open the page for its party: ${JSON.stringify(from)}`);
+      await top(`[${current}]`);
+      if (JSON.stringify(await shownIds()) !== JSON.stringify(wantIds({ party: 'yisrael-beiteinu' }).slice(0, PROMISES_PAGE))) errors.push(`[${current}] the page opened from the sheet should list its party's items`);
+      await evaluate('history.back()');
+      const wantS = JSON.stringify(['results', yBefore, 'sheet-tracker', true]);
+      const gotS = await place(wantS);
+      const h2 = await evaluate("document.querySelector('#sheet h2')?.textContent");
+      if (gotS !== wantS || h2 !== nameOf('yisrael-beiteinu')) errors.push(`[${current}] Back from the page: want ${wantS} with the same sheet open, got ${gotS} (${h2})`);
       await closeSheet();
-      // Fit: the longest list with every disclosure open, at 360 and at 360 with 125% text, in both languages.
+      const wantC = JSON.stringify(['results', yBefore, 'party-yisrael-beiteinu', false]);
+      const gotC = await place(wantC);
+      if (gotC !== wantC) errors.push(`[${current}] closing the reopened sheet: want ${wantC}, got ${gotC}`);
+      // Fit: every disclosure open, at 360 and at 360 with 125% text, in both languages. The sheet keeps its own check.
       for (const l of ['he', 'en']) for (const pct of [100, 125]) {
         step(`promises-fit-${l}-360-${pct}`);
         await c.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 740, deviceScaleFactor: 2, mobile: true });
+        if (l === 'he') { await goTracker(); await showAll(`[${current}]`, wantIds({})); } else { await go(`${baseUrl}#tracker?l=en`); await waitFor(() => evaluate("document.querySelector('#tracker .promises-en') !== null")); }
+        await evaluate(ENLARGE(pct));
+        await evaluate("document.querySelectorAll('#tracker details').forEach((d) => { d.open = true; }), true");
+        await settle(200);
+        const page = await evaluate("({ iw: innerWidth, sw: screen.width, doc: document.documentElement.scrollWidth })");
+        if (page.iw > page.sw || page.doc > page.iw + 1) errors.push(`[${current}] the page with its evidence open overflows: ${JSON.stringify(page)}`);
+        await evaluate(ENLARGE(100));
         await go(`${baseUrl}#results?m=${passed.join(',')}${l === 'en' ? '&l=en' : ''}`);
         await waitFor(() => evaluate("document.querySelector('.party-btn') !== null"));
         await evaluate(ENLARGE(pct));
         await openSheetOf('yisrael-beiteinu', l === 'en' ? 'l=en' : '');
-        if (l === 'he') await loaded();
         await evaluate("document.querySelectorAll('#sheet details').forEach((d) => { d.open = true; }), true");
         await settle(200);
         const fit = await evaluate("JSON.stringify({ iw: innerWidth, sw: screen.width, doc: document.documentElement.scrollWidth, sheetW: document.querySelector('#sheet').scrollWidth, sheetC: document.querySelector('#sheet').clientWidth })");
         const f = JSON.parse(fit);
-        if (f.iw > f.sw || f.doc > f.iw + 1 || f.sheetW > f.sheetC + 1) errors.push(`[${current}] the sheet with the promises open overflows: ${fit}`);
+        if (f.iw > f.sw || f.doc > f.iw + 1 || f.sheetW > f.sheetC + 1) errors.push(`[${current}] the sheet overflows: ${fit}`);
         await evaluate(ENLARGE(100));
         await closeSheet();
       }
       await setSize(SIZES[0]);
-      // English: the one line and no fetch. Its button opens the same sheet in Hebrew, with the section.
+      // English: the sheet's link opens the page with the one line, and nothing is fetched. Its button opens the same page,
+      // with its filter, in Hebrew.
       step('promises-en');
       siteRequests = [];
       await go(`${baseUrl}#results?m=${passed.join(',')}&l=en`);
       await waitFor(() => evaluate("document.querySelector('.party-btn') !== null"));
       await openSheetOf('yisrael-beiteinu', 'l=en');
-      const en = await evaluate("JSON.stringify({ sec: !!document.querySelector('#sheet .promises'), line: document.querySelector('#sheet .promises-en')?.textContent.replace(/\\s+/g, ' ').trim() ?? null, btnH: Math.round(document.querySelector('#sheet [data-act=\"promises-he\"]')?.getBoundingClientRect().height ?? 0) })");
+      const enText = await evaluate(`${LINK}?.textContent.trim() ?? null`);
+      if (enText !== EN.promises.ofParty) errors.push(`[${current}] the English sheet's link: ${enText}`);
+      await click('#sheet a.sheet-tracker');
+      await waitFor(() => evaluate("document.body.dataset.view === 'tracker'"));
+      const en = await evaluate("JSON.stringify({ lang: document.documentElement.lang, h1: document.querySelector('#tracker h1')?.textContent, items: document.querySelectorAll('#tracker li.promise, #tracker .tracker-filters').length, line: document.querySelector('#tracker .promises-en')?.textContent.replace(/\\s+/g, ' ').trim() ?? null, btnH: Math.round(document.querySelector('#tracker [data-act=\"tracker-he\"]')?.getBoundingClientRect().height ?? 0) })");
       const e = JSON.parse(en);
-      if (e.sec || e.line !== `${EN.promises.heOnly} ${EN.promises.heLink}`) errors.push(`[${current}] the English sheet: want only the line "${EN.promises.heOnly} ${EN.promises.heLink}", got ${en}`);
-      if (e.btnH < 44) errors.push(`[${current}] the English sheet: the Hebrew button is ${e.btnH}px high, want 44`);
-      if (siteRequests.some((p) => PROMISE_FILES.test(p))) errors.push(`[${current}] English sheet: a promises file was fetched: ${siteRequests.filter((p) => PROMISE_FILES.test(p)).join(', ')}`);
-      await evaluate("document.querySelector('#sheet [data-act=\"promises-he\"]').click()");
-      await waitFor(() => evaluate("document.documentElement.lang === 'he' && document.querySelector('#sheet').open && document.querySelector('#sheet .promises') !== null && !document.querySelector('#sheet .promises[data-pid]')"), 5000).catch(() => {});
-      const he = await evaluate("JSON.stringify({ lang: document.documentElement.lang, hash: location.hash, open: document.querySelector('#sheet').open, h2: document.querySelector('#sheet h2')?.textContent, items: document.querySelectorAll('#sheet li.promise').length })");
+      if (e.lang !== 'en' || e.h1 !== EN.promises.title || e.items || e.line !== `${EN.promises.heOnly} ${EN.promises.heLink}`) errors.push(`[${current}] the English page: want only the line "${EN.promises.heOnly} ${EN.promises.heLink}", got ${en}`);
+      if (e.btnH < 44) errors.push(`[${current}] the English page: the Hebrew button is ${e.btnH}px high, want 44`);
+      if (siteRequests.some((p) => PROMISE_FILES.test(p))) errors.push(`[${current}] English page: a promises file was fetched: ${siteRequests.filter((p) => PROMISE_FILES.test(p)).join(', ')}`);
+      await click('#tracker [data-act="tracker-he"]');
+      await waitFor(() => evaluate(`document.documentElement.lang === 'he' && ${onPage}`), 5000).catch(() => {});
+      const he = await evaluate("JSON.stringify({ lang: document.documentElement.lang, hash: location.hash, h1: document.querySelector('#tracker h1')?.textContent, focus: document.activeElement?.id })");
       const hh = JSON.parse(he);
-      const ybItems = promisesFor(P, 'yisrael-beiteinu').flatMap((g) => g.items).length;
-      if (hh.lang !== 'he' || !hh.open || hh.h2 !== posCtx.he.byId.get('yisrael-beiteinu').name || hh.items !== ybItems || /l=en/.test(hh.hash)) errors.push(`[${current}] the Hebrew button: want the same sheet in Hebrew with its ${ybItems} items, got ${he}`);
-      if (count(siteRequests, EN_STRINGS)) errors.push(`[${current}] the Hebrew sheet after the button fetched ${EN_STRINGS}, want never`);
+      if (hh.lang !== 'he' || hh.h1 !== T.title || hh.focus !== 'tracker-title' || !/party=yisrael-beiteinu/.test(hh.hash) || /l=en/.test(hh.hash) || JSON.stringify(await shownIds()) !== JSON.stringify(wantIds({ party: 'yisrael-beiteinu' }).slice(0, PROMISES_PAGE))) errors.push(`[${current}] the Hebrew button: want the same page in Hebrew with its party's items, got ${he}`);
+      if (count(siteRequests, EN_STRINGS)) errors.push(`[${current}] the Hebrew page after the button fetched ${EN_STRINGS}, want never`);
       siteRequests = null;
-      // The method page's group: the same asymmetry sentence and the rules' anchor, opened by #promises-rule.
-      step('promises-method');
-      await go(`${baseUrl}#promises-rule`);
-      // Shown and routed: the group exists (as its loading line) before main() awaits the module and routes.
+      // The method page's group: the same asymmetry sentence and the rules' anchor, opened by #promises-rule, and by the
+      // older #promises.
       const routed = "document.documentElement.classList.contains('ready') && document.body.dataset.view === 'method' && document.querySelector('#method #promises') !== null";
-      await waitFor(() => evaluate(routed));
-      const m = await evaluate("JSON.stringify({ open: document.querySelector('#method #promises')?.open, asym: document.querySelector('#method #promises .note')?.textContent.trim(), rule: !!document.querySelector('#method #promises #promises-rule') })");
-      const mm = JSON.parse(m);
-      if (!mm.open || mm.asym !== T.asymmetry || !mm.rule) errors.push(`[${current}] the method page's promises group: ${m}`);
+      for (const anchor of ['promises-rule', 'promises']) {
+        step(anchor === 'promises' ? 'promises-method-anchor' : 'promises-method');
+        await go(`${baseUrl}#${anchor}`);
+        // Shown and routed: the group exists (as its loading line) before main() awaits the module and routes.
+        await waitFor(() => evaluate(routed));
+        const m = await evaluate("JSON.stringify({ open: document.querySelector('#method #promises')?.open, asym: document.querySelector('#method #promises .note')?.textContent.trim(), rule: !!document.querySelector('#method #promises #promises-rule') })");
+        const mm = JSON.parse(m);
+        if (!mm.open || mm.asym !== T.asymmetry || !mm.rule) errors.push(`[${current}] the method page's promises group: ${m}`);
+      }
       // English: the group's strings load for an English method page only, once, on a direct load and after the language
       // switch on a Hebrew method page (the Hebrew page fetches none of them). promises.json is not needed there.
       for (const how of ['load', 'switch']) {
@@ -3055,8 +3233,8 @@ try {
         siteRequests = null;
       }
     } else {
-      // The sheet opens from the matrix (#results with members: polls mode lists no party button on an empty #build), and
-      // has no promises section, and no file of the tracker is fetched, by the sheet or by the method page.
+      // No card, no link, no page, and no file of the tracker is fetched: by the build view, by a sheet (from the matrix:
+      // polls mode lists no party button on an empty #build), by the page's address or by the method page.
       step('promises-none');
       await setSize(SIZES[0]);
       siteRequests = [];
@@ -3067,6 +3245,13 @@ try {
       // Any fetch the sheet would start has started by now.
       await settle(300);
       if (await evaluate("!!document.querySelector('#sheet .promises, #sheet .promises-en')")) errors.push(`[${current}] ${MODE} mode: the promises section must not show`);
+      const WAYS = "document.querySelectorAll('.sheet-tracker, [data-key=\"gov-tracker\"], [data-key=\"home-tracker\"], a[href^=\"#tracker\"]').length";
+      if (await evaluate(WAYS)) errors.push(`[${current}] ${MODE} mode: a link to the tracker shows`);
+      await go(`${baseUrl}#tracker?party=likud`);
+      await ready();
+      await settle(300);
+      const off = await evaluate(`JSON.stringify([document.body.dataset.view, document.querySelector('#tracker').children.length, ${WAYS}])`);
+      if (off !== JSON.stringify(['build', 0, 0])) errors.push(`[${current}] ${MODE} mode: #tracker should open the build view, with no card and no page: ${off}`);
       if (siteRequests.some((p) => PROMISE_FILES.test(p))) errors.push(`[${current}] ${MODE} mode: a promises file was fetched: ${siteRequests.filter((p) => PROMISE_FILES.test(p)).join(', ')}`);
       await go(`${baseUrl}#method`);
       await waitFor(() => evaluate("document.querySelector('#method .mgroup') !== null"));

@@ -49,12 +49,10 @@ const partyTexts = (p) => [p.name, p.officialName, p.leader, p.seatNote, ...(p.c
 // Scenario source lines (#51): the outlet and the person, in each language (`en` holds the English twins).
 const sourceTexts = (pick) => (scenarios?.scenarios ?? []).flatMap((sc) => sc.sources.flatMap((x) => [pick(x).outlet, pick(x).by]
   .filter(Boolean).map((t) => [`scenario ${sc.id} source`, t])));
-// promises.json (#74): our own Hebrew (reasons, act lines and their source labels, MK notes, notes). Quotes, clause
-// texts, agreement titles and the related statements' exchange are verbatim and not ours.
+// promises.json (#74): our own Hebrew (reasons, notes, context lines, evidence, MK notes). Quotes, agreement titles and the related statements' exchange are verbatim and not ours.
 const promiseTexts = (d) => !d ? [] : [
-  ...d.items.flatMap((i) => [[`promise ${i.id} reason`, i.reason], [`promise ${i.id} kindDecided`, i.kindDecided], [`promise ${i.id} conflict`, i.conflict?.he],
-    ...i.evidence.filter((e) => e.he).map((e) => [`promise ${i.id} evidence`, e.he])]),
-  ...Object.entries(d.acts).flatMap(([id, a]) => [[`act ${id}`, a.he], ...a.sources.map((x) => [`act ${id} source`, x.label])]),
+  ...d.items.flatMap((i) => [[`promise ${i.id} reason`, i.reason], [`promise ${i.id} note`, i.note], [`promise ${i.id} context`, i.context]]),
+  ...Object.entries(d.evidence).map(([id, e]) => [`evidence ${id}`, e.he]),
   ...Object.entries(d.mkNotes).flatMap(([p, ns]) => ns.map((n) => [`mkNote ${p}`, n.he])),
   ...Object.entries(d.relatedStatements).flatMap(([p, ss]) => ss.flatMap((x) => [[`related ${p}`, x.channel], [`related ${p}`, x.note]])),
 ].filter(([, t]) => t);

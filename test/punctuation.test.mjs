@@ -57,7 +57,8 @@ test('no ASCII " as gershayim in the Hebrew UI strings or in our Hebrew data tex
     ...stringLiterals(src('html.js')).filter((l) => HEBREW.test(l.text)).map((l) => ({ ...l, file: 'html.js' })),
   ].flatMap((l) => asciiGershayim(l.text).map((w) => `${l.file}:${l.line}: ${w}`));
   const walk = (v, path) => {
-    if (typeof v === 'string') { for (const w of asciiGershayim(v)) bad.push(`${path}: ${w}`); return; }
+    // The tracker's lines quote their sources inside our text (#74), and a quote keeps the mark the source used.
+    if (typeof v === 'string') { for (const w of asciiGershayim(path.startsWith('promises.') ? unquoted(v) : v)) bad.push(`${path}: ${w}`); return; }
     if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!SKIP(k)) walk(x, `${path}.${k}`);
   };
   for (const name of DATA_FILES) walk(data[name], name);
