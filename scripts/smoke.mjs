@@ -172,8 +172,9 @@ const ENTITY_JS = `(() => { const m = document.body.textContent.match(/&(?:quot|
 const ROUTE_TOKENS = ['build', 'results', 'method', ...METHOD_ANCHORS];
 // The method page (progressive disclosure): five <details> groups, all closed on a plain #method. A deep link opens the
 // target's group and scrolls the target into view; the rest stay closed. Checked before anything is opened by hand,
-// since inside a closed group an element's rect is empty (top 0 would pass a position check).
-const METHOD_GROUPS = ['calc', 'rules', 'data', 'changes', 'privacy-a11y'];
+// since inside a closed group an element's rect is empty (top 0 would pass a position check). Results mode adds the
+// promise tracker's group after the rules (#74): its labels rest on the government in office, so polls and hidden have none.
+const METHOD_GROUPS = ['calc', 'rules', ...(RESULTS ? ['promises'] : []), 'data', 'changes', 'privacy-a11y'];
 const methodLinkErrors = (target, height) => `(() => { const gs = [...document.querySelectorAll('#method details.mgroup')]; const out = [];
   if (gs.map((g) => g.id).join() !== ${JSON.stringify(METHOD_GROUPS.join())}) out.push('groups ' + gs.map((g) => g.id).join());
   if (gs.some((g) => g.querySelector(':scope > summary > h2') === null)) out.push('a group summary without its h2');
