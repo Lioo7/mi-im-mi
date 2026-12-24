@@ -2912,8 +2912,9 @@ try {
     const shownIds = () => evaluate("[...document.querySelectorAll('#tracker li.promise')].map((l) => l.dataset.id)");
     const click = (sel) => evaluate(`document.querySelector(${JSON.stringify(sel)}).click()`);
     // Chrome keeps 50 history entries a tab and drops the rest, and earlier sections use this tab too: the checks of
-    // Back and of history.length start from an empty history.
-    const freshHistory = () => c.send('Page.resetNavigationHistory');
+    // Back and of history.length start from an empty history. Chrome refuses while a navigation is pending (a sheet just
+    // closed goes back over its own entry, asynchronously, #41), so wait for that to land.
+    const freshHistory = () => waitFor(() => c.send('Page.resetNavigationHistory').then(() => true));
     // Presses "show more" to the end: 20 more each time, focus on the first added item.
     const showAll = async (at, want) => {
       for (let n = PROMISES_PAGE; ; n += PROMISES_PAGE) {
