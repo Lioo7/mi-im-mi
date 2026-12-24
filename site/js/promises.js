@@ -61,7 +61,7 @@ function promiseEvidence(e, d) {
   const clause = e.clause && text(T.clauseRef(d.agreements[e.clause.agreement].title, e.clause.section, e.clause.page));
   // The row is a flex box: in English the isolated section would be a column of its own, so the clause is one piece.
   const src = clause
-    ? `${app.S().lang === 'he' ? clause : `<span>${clause}</span>`} · ${evLink(e.url, T.pdf)}`
+    ? `${app.S().lang === 'he' ? `${clause} ·` : `<span>${clause} ·</span>`} ${evLink(e.url, T.pdf)}`
     : evLink(e.url, T.source);
   return `<li class="ev"><p>${text(app.fillTokens(e.he))}</p>${originalHtml(e.original)}
     <p class="source small">${src}</p>${e.alsoUrl ? `<p class="source small">${evLink(e.alsoUrl, T.sourceMore)}</p>` : ''}</li>`;
