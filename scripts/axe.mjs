@@ -37,11 +37,10 @@ const SHEETS = [
 const STATES = [
   ['results-61-collapsed', '#results?m=likud,yashar,together,democrats&o=raam&a=utj', []],
   ['landing-completions-all', '', ['#results [data-act="completions-all"]']],
-  // #74: the promise tracker's page (results mode, Hebrew; elsewhere not shown), with an item's evidence open, and with
-  // a label filter on. The last one is the English page's one line.
+  // #74: the promise tracker's page (results mode; elsewhere not shown), with an item's evidence open, and with a
+  // label filter on, in both languages (#76).
   ['tracker', '#tracker', ['#tracker li.promise details.promise-ev > summary']],
   ['tracker-filtered', '#tracker?party=yisrael-beiteinu&label=broken', ['#tracker [data-key="tracker-label-broken"]']],
-  ['tracker-en-line', '#tracker', ['#tracker .promises-en']],
   // #72: an expanded pair list whose inquiry row carries the red-line chip (the Democrats' red line).
   ['gap-expanded-red-line', '#results?m=yashar,democrats,raam', ['#results [data-key="gap-inquiry"]']],
 ];
