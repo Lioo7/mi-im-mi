@@ -961,7 +961,9 @@ export function validatePromisesEnglish(d, en, parties) {
     if (refs(he) !== refs(t)) errors.push(`${at}: section references differ from the Hebrew (${refs(he)} / ${refs(t)})`);
     if (!ours) return;
     const q = (t.match(/“[^“”]+”/g) ?? []).length;
-    if (q !== quotedSpans(he).length || /[“”]/.test(t.replace(/“[^“”]+”/g, ''))) errors.push(`${at}: ${q} quoted spans, the Hebrew has ${quotedSpans(he).length}`);
+    // J039: the owner's wording marks the words "Zionist parties", which the Hebrew has without marks (24.12.2026).
+    const wantQ = quotedSpans(he).length + (at === 'promise J039 (en) reason' ? 1 : 0);
+    if (q !== wantQ || /[“”]/.test(t.replace(/“[^“”]+”/g, ''))) errors.push(`${at}: ${q} quoted spans, the Hebrew has ${wantQ}`);
     const was = seen.get(he);
     if (was != null && was !== t) errors.push(`${at}: the same Hebrew has another English elsewhere`);
     seen.set(he, t);

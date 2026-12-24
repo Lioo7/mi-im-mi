@@ -18,9 +18,9 @@
    "J052": "c4a6c869",
    "J053": "6ea35dda",
    "J031": "0c299bf3",
-   "J041": "1ba56487",
+   "J041": "9199ebff",
    "J085": "d49d93a8",
-   "C011": "89759bd5",
+   "C011": "9f9318d3",
    "C019": "c834ba45",
    "J032": "4181daf4",
    "J033": "5f456a7a",
@@ -59,7 +59,7 @@
    "J141": "b8b84dcf",
    "J038": "b6d1eefe",
    "J035": "d2390f1f",
-   "J029": "a7f50c0f",
+   "J029": "49f1cf81",
    "C018": "d86255ac",
    "J012": "f190e5df",
    "J020": "b822b536",
@@ -69,7 +69,7 @@
    "J098": "21910c85",
    "J099": "441d4164",
    "C010": "a88ca0d8",
-   "J040": "864abafb",
+   "J040": "6bf8205b",
    "J138": "94c011cc",
    "J139": "9f15addc",
    "J140": "552bab5d",
@@ -111,7 +111,7 @@
    "without-joint": "9fa9f81e",
    "lib-means": "14724d34",
    "bennett": "f032c726",
-   "kahana-means": "13a5495f",
+   "kahana-means": "02c0c5fe",
    "rec-raam": "f27c89a9",
    "bennett-means": "9edb55a1",
    "U12f": "f02d7fba",
@@ -162,7 +162,7 @@
   },
   "C029": {
    "context": "Answer to the question of whether he could support a government that Naftali Bennett joins",
-   "quote": "Not someone who lashes out at a public like that to get a few more votes",
+   "quote": "Not someone who lashes out at a community like that to get a few more votes",
    "reason": "{party:together}, the list on which Bennett was elected, is a member of the government, and {party:utj} joined it. Bennett himself voted against the government and holds no position in it."
   },
   "J073": {
@@ -172,7 +172,7 @@
   },
   "J039": {
    "quote": "The next government will be committed to rehabilitating the parts of the country that were harmed and to mending the rifts in Israeli society. It will be made up solely of Zionist parties",
-   "reason": "{party:yisrael-beiteinu} joined the government, and {party:utj} is a member of it. Eight days earlier Avigdor Liberman said that by Zionist parties he also meant without {party:utj}."
+   "reason": "{party:yisrael-beiteinu} joined the government, and {party:utj} is a member of it. Eight days earlier Avigdor Liberman said that “Zionist parties” also meant without {party:utj}."
   },
   "J043": {
    "quote": "The government's first decision will be to establish a state commission of inquiry to examine the failures that preceded the massacre of October 7.",
@@ -208,7 +208,7 @@
   },
   "J041": {
    "quote": "I am speaking for myself. I will not compromise by a millimeter on a law of enlistment for all",
-   "reason": "Avigdor Liberman voted for the government and serves in it as Defense Minister, and his party signed the agreement. According to the published principles, the law will include deferral and exemption for Torah students, and the government's decision of 20 Dec 2026 states that those whose life centers on Torah study will continue their studies. No law on the matter has passed yet, and the decision itself does not grant an exemption at this stage."
+   "reason": "Avigdor Liberman voted for the government and serves in it as Defense Minister, and his party signed the agreement. According to the published principles, the law will include deferral and exemption for Torah students, and the government's decision of 20 Dec 2026 states that those whose life centers on Torah study will be able to continue their studies. No law on the matter has passed yet, and the decision itself does not grant an exemption at this stage."
   },
   "J085": {
    "quote": "As long as I am prime minister of Israel, there will be no Palestinian state. That is the formula for our destruction.",
@@ -216,14 +216,14 @@
   },
   "C011": {
    "quote": "For me this is a red line. Either there will be enlistment for all or there will be no government",
-   "reason": "The government was formed and {party:yisrael-beiteinu} is a member of it. According to the published principles, the law will include deferral and exemption for Torah students, and the government's decision of 20 Dec 2026 states that those whose life centers on Torah study will continue their studies. No law on the matter has passed yet, and the decision itself does not grant an exemption at this stage."
+   "reason": "The government was formed and {party:yisrael-beiteinu} is a member of it. According to the published principles, the law will include deferral and exemption for Torah students, and the government's decision of 20 Dec 2026 states that those whose life centers on Torah study will be able to continue their studies. No law on the matter has passed yet, and the decision itself does not grant an exemption at this stage."
   },
   "C019": {
    "quote": "Ben-Gvir will be a senior minister in the next government that I form",
    "reason": "Benjamin Netanyahu did not form a government, so the condition was not met."
   },
   "J032": {
-   "quote": "I do not sit in a coalition with Goldknopf and Deri, period.",
+   "quote": "I am not sitting in a coalition with Goldknopf and Deri, period.",
    "reason": "Yitzhak Goldknopf voted for the government and serves in it as a minister, and {party:yisrael-beiteinu} joined it. Aryeh Deri is not in the government."
   },
   "J033": {
@@ -247,7 +247,7 @@
    "reason": "{party:together} joined the government. In the vote to form the government there were 58 for and 50 against. Had {party:raam} voted against, there would have been 50 for and 58 against, and the government would not have been approved. The parties that are members of the government have 55 seats."
   },
   "C014": {
-   "quote": "We will not complete 61 for a draft-dodging government of Netanyahu's, and not 61 for a government of Eisenkot's with the Arab parties either",
+   "quote": "We will not supply the seats for a 61 majority to a draft-dodging government of Netanyahu's, nor the seats for 61 to a government of Eisenkot's with the Arab parties",
    "reason": "The list did not enter the Knesset, so it did not vote on the government and could not join it."
   },
   "J036": {
@@ -255,7 +255,7 @@
    "reason": "{party:yisrael-beiteinu} joined the government, and {party:utj} is a member of it. {party:raam}, {party:joint-list} and {party:shas} are not members of it."
   },
   "J037": {
-   "quote": "With Netanyahu – even if the world turns upside down, we will not sit in any situation",
+   "quote": "With Netanyahu – even if the world turns upside down, we will not sit under any circumstances",
    "reason": "{party:likud}, headed by Benjamin Netanyahu, is not in the government. Netanyahu voted against it."
   },
   "J060": {
@@ -268,7 +268,7 @@
   },
   "C006": {
    "quote": "I commit before the whole State of Israel - we will not sit with Bibi, we will not sit with the extreme nationalists Smotrich and Ben-Gvir, and we will not sit with draft dodgers from military service.",
-   "reason": "{party:democrats} joined a government in which Yitzhak Goldknopf is a minister. In the same interview Golan used this name for Goldknopf and Aryeh Deri. Netanyahu, Smotrich and Ben-Gvir are not in the government."
+   "reason": "{party:democrats} joined a government in which Yitzhak Goldknopf is a minister. In the same interview Golan used this term for Goldknopf and Aryeh Deri. Netanyahu, Smotrich and Ben-Gvir are not in the government."
   },
   "J017": {
    "quote": "I have said a thousand times that Netanyahu bears direct and personal responsibility for the October 7 massacre and therefore he must go home. We will not sit with him in any configuration",
@@ -322,7 +322,7 @@
    "reason": "{party:together} joined the government, and {party:utj} is a member of it."
   },
   "J094": {
-   "quote": "We will under no circumstances support a 'state' commission of inquiry, which is a laundered name for a one-sided and biased commission",
+   "quote": "We will under no circumstances support a 'state' commission of inquiry, which is a euphemism for a one-sided and biased commission",
    "contextAfter": "In the same answer the party wrote that it is “in favor of establishing a national commission of inquiry, independent, genuine and fair”",
    "reason": "The government, of which {party:religious-zionism} is not a member, approved the establishment of a state commission of inquiry. We found no plenum vote in which the party supported or opposed the commission."
   },
@@ -341,7 +341,7 @@
    "reason": "{party:likud}, headed by Benjamin Netanyahu, is not in the government. Netanyahu voted against it."
   },
   "J044": {
-   "quote": "If we win, we immediately establish a state commission of inquiry",
+   "quote": "If we win, we will immediately establish a state commission of inquiry",
    "reason": "The government approved the establishment of the commission four days after it was sworn in."
   },
   "C023": {
@@ -379,7 +379,7 @@
   },
   "J029": {
    "quote": "Whoever does not enlist in the IDF will do full national service. Without shady deals, without exemptions and without draft-dodging laws.",
-   "reason": "{party:democrats} signed the agreement. According to the published principles, the law will include deferral and exemption for Torah students, and the government's decision of 20 Dec 2026 states that those whose life centers on Torah study will continue their studies. No law on the matter has passed yet, and the decision itself does not grant an exemption at this stage."
+   "reason": "{party:democrats} signed the agreement. According to the published principles, the law will include deferral and exemption for Torah students, and the government's decision of 20 Dec 2026 states that those whose life centers on Torah study will be able to continue their studies. No law on the matter has passed yet, and the decision itself does not grant an exemption at this stage."
   },
   "C018": {
    "quote": "After the elections we will form a broad national government that will immediately pass a full enlistment law that meets the IDF's needs",
@@ -391,7 +391,7 @@
    "note": "Naftali Bennett himself voted against the government."
   },
   "J020": {
-   "quote": "I enter only a government that relies on forces that are Zionist and in favor of repair",
+   "quote": "I will only enter a government that relies on forces that are Zionist and in favor of repair",
    "reason": "Bennett voted against the government and said that he is not in the coalition. His party, {party:together}, joined a government that would not have been approved without the votes of {party:raam}. Bennett himself said that the Arab parties are not Zionist."
   },
   "J048": {
@@ -415,12 +415,12 @@
    "reason": "{party:shas} recommended Benjamin Netanyahu to the President and voted against the government."
   },
   "C010": {
-   "quote": "We will not sit, not with an abstention either and not in a minority government, we will not sit with Netanyahu and we will not sit with Arab parties.",
+   "quote": "We will not sit, not even through an abstention and not in a minority government, we will not sit with Netanyahu and we will not sit with Arab parties.",
    "reason": "{party:yisrael-beiteinu} joined a government whose member parties have 55 seats, and {party:raam} supported it from outside and voted for it. {party:raam}, {party:joint-list} and {party:likud} are not members of it."
   },
   "J040": {
    "quote": "There will be no exemptions! There will not be a quarter of an exemption!",
-   "reason": "{party:yisrael-beiteinu} signed the agreement. According to the published principles, the law will include deferral and exemption for Torah students, and the government's decision of 20 Dec 2026 states that those whose life centers on Torah study will continue their studies. No law on the matter has passed yet, and the decision itself does not grant an exemption at this stage."
+   "reason": "{party:yisrael-beiteinu} signed the agreement. According to the published principles, the law will include deferral and exemption for Torah students, and the government's decision of 20 Dec 2026 states that those whose life centers on Torah study will be able to continue their studies. No law on the matter has passed yet, and the decision itself does not grant an exemption at this stage."
   },
   "J138": {
    "quote": "If I am given the Defense Ministry post, then trucks will not go in, and if they do go in, I will not be in the government.",
@@ -428,11 +428,11 @@
    "reason": "The condition, receiving the Defense Ministry, was not met: {party:zehut} is not in the government."
   },
   "J139": {
-   "quote": "The specific taxes on construction, for which there is no justification - to abolish.",
+   "quote": "The specific taxes on construction, for which there is no justification - abolish them.",
    "reason": "{party:zehut} is not in the government. We found no plenum vote on these taxes."
   },
   "J140": {
-   "quote": "That what needs to be done is to transfer the land to the citizens' ownership.",
+   "quote": "What needs to be done is to transfer the land to the citizens' ownership.",
    "reason": "{party:zehut} is not in the government. We found no plenum vote on transferring the land."
   },
   "J023": {
@@ -452,7 +452,7 @@
    "reason": "{party:shas} did not join the government, so the condition, regularizing the status of Torah students, was not put to the test."
   },
   "J010": {
-   "quote": "We will lead a law of service for all, and we will stop funding draft dodging, even by a single shekel",
+   "quote": "We will spearhead a law of service for all, and we will stop funding draft dodging, down to the last shekel",
    "contextAfter": "The remarks opened with the words “on the first day of the new government headed by me”",
    "reason": "This was said about a government headed by Naftali Bennett, and Bennett does not head the government."
   },
@@ -501,7 +501,7 @@
    "reason": "The speaker did not say who this refers to. The agreement funds Torah institutions, but the government did not define the students in them as people who are obliged to serve and did not serve."
   },
   "J014": {
-   "quote": "I am announcing in advance that Yesh Atid will set a condition for all its partners in the next government: the appointment of a state commission of inquiry to investigate the events of October 7 and everything that led to them, we will do this already in the first month after the government is formed",
+   "quote": "I am announcing in advance that Yesh Atid will set a condition for all its partners in the next government: the appointment of a state commission of inquiry to investigate the events of October 7 and everything that led to them. We will do this as early as the first month after the government is formed",
    "reason": "{party:together} signed an agreement that requires the commission to be established within 14 days, and the government approved its establishment four days after it was sworn in."
   },
   "C002": {
@@ -590,7 +590,7 @@
   "חילי טרופר": "Chili Tropper",
   "שרון שרעבי": "Sharon Sharabi",
   "מאיר פרוש": "Meir Porush",
-  "אליקים שטארק": "Elyukim Stark",
+  "אליקים שטארק": "Eliakim Stark",
   "עמית סגל": "Amit Segal",
   "שאול מרידור": "Shaul Meridor"
  },
