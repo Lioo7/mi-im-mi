@@ -1609,8 +1609,8 @@ function refreshClosest(key) {
 
 // The promise tracker (#74, results mode): js/promises.js, its Hebrew strings and css/promises.css load only when its
 // page (#tracker, with data/promises.json) or the method page opens. Each loads once per page load (the promises are
-// kept, and a failure is retried on the next visit). English: the page has one line and loads nothing, and the method
-// group's strings (js/strings.promises.en.js) load only for an English method page.
+// kept, and a failure is retried on the next visit). English adds js/strings.promises.en.js, and on the tracker's page
+// data/promises.en.json (#76). A Hebrew page fetches neither.
 let promisesMod = null;
 let promisesModFailed = false;
 let promisesModLoad = null;
@@ -1649,17 +1649,22 @@ function loadPromisesEn() {
   });
   return promisesEnLoad;
 }
-let promisesData = null;
-let promisesDataLoad = null;
-function loadPromisesData() {
-  promisesDataLoad ??= fetch('data/promises.json').then((r) => {
-    if (!r.ok) throw new Error(`promises: ${r.status}`);
+// The page's data in each language: promises.json, and for English the same with its texts from promises.en.json.
+const promisesData = { he: null, en: null };
+const promisesFiles = {};
+function promisesFile(f) {
+  promisesFiles[f] ??= fetch(`data/${f}.json`).then((r) => {
+    if (!r.ok) throw new Error(`${f}: ${r.status}`);
     return r.json();
-  }).then((d) => { promisesData = d; }).catch((err) => {
-    promisesDataLoad = null;
+  }).catch((err) => {
+    delete promisesFiles[f];
     throw err;
   });
-  return promisesDataLoad;
+  return promisesFiles[f];
+}
+async function loadPromisesData(l) {
+  const [m, d, en] = await Promise.all([loadPromisesModule(), promisesFile('promises'), l === 'en' ? promisesFile('promises.en') : null]);
+  promisesData[l] ??= en ? m.localizePromises(d, en) : d;
 }
 // The method group can render in language l: the module, and for English its strings.
 const promisesReady = (l = lang) => Boolean(promisesMod) && (l !== 'en' || promisesEnReady);
@@ -1672,12 +1677,12 @@ function routeLang() {
 function needsPromises(l) {
   if (!isResults() || promisesModFailed) return false;
   const { loc, l: next } = routeLang();
-  if (loc.route === 'tracker') return (l ?? next) === 'he' && !(promisesMod && promisesData);
+  if (loc.route === 'tracker') return !(promisesReady(l ?? next) && promisesData[l ?? next]);
   if (promisesReady(l ?? next)) return false;
   return loc.route === 'method' || C.METHOD_ANCHORS.includes(loc.route);
 }
 const awaitPromises = (l = routeLang().l) => Promise.all([loadPromisesModule(),
-  ...(routeLang().loc.route === 'tracker' ? [loadPromisesData()] : l === 'en' ? [loadPromisesEn()] : [])])
+  ...(l === 'en' ? [loadPromisesEn()] : []), ...(routeLang().loc.route === 'tracker' ? [loadPromisesData(l)] : [])])
   .catch((err) => { console.error(err); promisesModFailed = true; renderMethod(); });
 
 // ---------- the tracker's page (#74) ----------
@@ -1688,10 +1693,8 @@ const trackerHref = (pid) => `#tracker?party=${pid}${lang === 'he' ? '' : `&l=${
 
 function renderTracker() {
   const T = S.promises;
-  const page = lang !== 'he' ? `<p class="promises-en note note-soft">${esc(T.heOnly)} <button type="button" class="link-btn" data-act="tracker-he" data-key="tracker-he">${esc(T.heLink)}</button></p>`
-    : `<p class="empty">${esc(T.loadError)}</p>`;
-  $('#tracker').innerHTML = lang === 'he' && promisesMod && promisesData ? promisesMod.trackerHtml(promisesData, tracker, trackerShown)
-    : `<h1 class="page-title" id="tracker-title" tabindex="-1">${esc(T.title)}</h1>${page}`;
+  $('#tracker').innerHTML = promisesReady() && promisesData[lang] ? promisesMod.trackerHtml(promisesData[lang], tracker, trackerShown)
+    : `<h1 class="page-title" id="tracker-title" tabindex="-1">${esc(T.title)}</h1><p class="empty">${esc(T.loadError)}</p>`;
 }
 
 // A new filter starts from the top of the list, and replaces the address: one Back leaves the page.
@@ -1827,15 +1830,22 @@ function onClick(e) {
       // The view, the coalition and the scroll position stay; only the language changes. An open sheet closes first,
       // so the URL written is the view's, not the sheet's entry (#41).
       closeSheet(() => {
-        setLanguage(S.langSwitch.other);
-        renderChrome();
-        writeUrl();
-        render();
-        // On the method page, the promises group needs its strings in the new language (#74): they load, then it fills.
-        // The tracker's page too: its files load, then it fills.
-        if (needsPromises(lang)) awaitPromises(lang).then(() => { promisesModFailed = false; if (view === 'tracker') render(); });
-        // The switch was re-rendered: keep focus on it (now the button for the language just left).
-        $('#lang-switch button').focus();
+        const to = S.langSwitch.other;
+        const go = () => {
+          setLanguage(to);
+          renderChrome();
+          writeUrl();
+          render();
+          // The switch was re-rendered: keep focus on it (now the button for the language just left).
+          $('#lang-switch button').focus();
+        };
+        const wait = needsPromises(to);
+        // The tracker's page changes once its files in the new language are here (#76), so nothing flashes: the same
+        // filter and as many items. A reader who left meanwhile stays where they are. On the method page the language
+        // changes at once, and the promises group fills when its strings come (#74).
+        if (wait && view === 'tracker') { awaitPromises(to).then(() => { if (view === 'tracker' && lang !== to) go(); promisesModFailed = false; }); return; }
+        go();
+        if (wait) awaitPromises(to).then(() => { promisesModFailed = false; });
       });
       break;
     case 'preset': {
@@ -1916,17 +1926,6 @@ function onClick(e) {
     case 'closest':
       closestSheet(id);
       break;
-    case 'tracker-he':
-      // The English page's line (#74): the same page, with its filter, in Hebrew, once its files are here.
-      awaitPromises('he').then(() => {
-        setLanguage('he');
-        renderChrome();
-        writeUrl();
-        render();
-        promisesModFailed = false;
-        $('#tracker-title').focus({ preventScroll: true });
-      });
-      break;
     case 'tracker-label':
       setTracker({ label: id || null });
       break;
@@ -1936,7 +1935,7 @@ function onClick(e) {
       /** @type {HTMLElement} */ ($('[data-key="tracker-label-all"]')).focus();
       break;
     case 'tracker-more':
-      trackerShown = promisesMod.showMore($('#tracker'), promisesData, tracker, trackerShown);
+      trackerShown = promisesMod.showMore($('#tracker'), promisesData[lang], tracker, trackerShown);
       writeUrl();
       break;
     case 'closest-back':

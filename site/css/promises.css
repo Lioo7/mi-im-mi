@@ -44,6 +44,10 @@ details.promise-ev > summary { cursor: pointer; font-weight: 600; color: var(--a
 .promises-asof, #tracker > .seat-src { padding-block: 14px; margin-block: 0; }
 .promises-asof a, #tracker > .seat-src a { position: relative; }
 .promises-asof a::after, #tracker > .seat-src a::after { content: ''; position: absolute; inset-block: calc(50% - 24px); inset-inline: -6px; }
+/* The Hebrew words behind a translated quote on the English page (#76): under it, smaller and quieter. */
+.ev-original { font-size: .8rem; line-height: 1.5; color: var(--muted); }
+.ev-note { margin-block: 0 4px; }
+.promises-sit { margin-block: 0 12px; }
 .tracker-notes { border-block-start: 1px solid var(--line); margin-block-start: 20px; }
 .tracker-notes h2 { font-size: 1.15rem; margin-block: 16px 4px; }
 .tracker-notes h3 { font-size: 1rem; margin-block: 12px 4px; }

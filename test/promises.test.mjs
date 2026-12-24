@@ -7,11 +7,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, exists, loadData, validatePromises, normalizeClause, cleanAgreementText, isCompilation, normUrl } from '../scripts/lib.mjs';
 import { promiseOrder, promiseTopic, filterPromises, parseTracker, trackerParams, PROMISE_KINDS, PROMISE_LABELS } from '../site/js/compat.js';
-import { fillTokens } from '../site/js/html.js';
+import { fillTokens, quotedSpans, SECTION_REF } from '../site/js/html.js';
+import { localizePromises } from '../site/js/promises.js';
 import { P as HE } from '../site/js/strings.promises.js';
 import { P as EN } from '../site/js/strings.promises.en.js';
 
-const { parties, topics, scenarios, promises, meta } = loadData();
+const { parties, topics, scenarios, promises, promisesEn, meta } = loadData();
 const copy = () => structuredClone(promises);
 const check = (d, extra = {}) => validatePromises(d, { parties, topics, scenarios, ...extra });
 const has = (errs, re) => errs.some((e) => re.test(e));
@@ -228,4 +229,33 @@ test('validatePromises: a quoted clause must be in its agreement, and text from 
   assert.match(media.he, /מהתקשורת/);
   media.clause = c.clause;
   assert.ok(has(check(d), /text from the media can't be a clause/));
+});
+
+// The English page (#76): the Hebrew file's items, order, labels, dates and links, with the texts in English.
+test('localizePromises: only the texts change, and promises.json stays as it was', () => {
+  const before = JSON.stringify(promises);
+  const en = localizePromises(promises, promisesEn);
+  assert.equal(JSON.stringify(promises), before);
+  assert.equal(en.asOf, promises.asOf);
+  const TEXT = new Set(['speaker', 'context', 'contextAfter', 'reason', 'note', 'quoteTranslationEn']);
+  const rest = (i) => Object.fromEntries(Object.entries(i).filter(([k]) => !TEXT.has(k)));
+  assert.deepEqual(en.items.map(rest), promises.items.map(rest));
+  for (const [n, i] of en.items.entries()) {
+    const he = promises.items[n];
+    assert.equal(i.quoteTranslationEn, promisesEn.items[i.id].quote);
+    assert.equal(i.speaker, he.speaker === parties.find((p) => p.id === i.party).name ? null : promisesEn.speakers[he.speaker], i.id);
+    for (const f of ['context', 'contextAfter', 'note']) assert.equal(i[f] === null, he[f] == null, `${i.id} ${f}`);
+  }
+  for (const [id, e] of Object.entries(en.evidence)) {
+    assert.deepEqual(e.original, quotedSpans(promises.evidence[id].he));
+    assert.equal(e.url, promises.evidence[id].url);
+    if (e.clause) assert.deepEqual([e.clause.agreement, e.clause.page], [promises.evidence[id].clause.agreement, promises.evidence[id].clause.page]);
+  }
+  for (const f of ['party', 'label', 'topic']) for (const v of ['raam', 'kept', 'government']) assert.deepEqual(filterPromises(en, { ...NONE, [f]: v }).map((i) => i.id), filterPromises(promises, { ...NONE, [f]: v }).map((i) => i.id));
+});
+
+test('SECTION_REF: a whole reference, or a letter alone, and nothing else', () => {
+  const refs = (t) => t.match(SECTION_REF) ?? [];
+  assert.deepEqual(refs('section 19(ז)(1), Appendices (ד), (ה) and (ו), section 12 (opening), 2(ח)(3)'), ['19(ז)(1)', '(ד)', '(ה)', '(ו)', '2(ח)(3)']);
+  assert.deepEqual(refs('55 seats (2026), (JDN), 58 for'), []);
 });

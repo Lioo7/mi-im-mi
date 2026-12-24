@@ -16,7 +16,7 @@ export const NAMES = {
   'פייסבוק': 'Facebook', 'כיפה': 'Kipa',
   'יעקב אשר': 'Yaakov Asher', 'אביגדור ליברמן': 'Avigdor Liberman', 'כיכר השבת': 'Kikar HaShabbat',
   'פגוש את העיתונות': 'Meet the Press', 'גלי צה״ל': 'Army Radio (Galei Tzahal)',
-  'יאיר גולן': 'Yair Golan', 'ירון זליכה': 'Yaron Zelicha', 'מסיבת עיתונאים': 'press conference', 'X': 'X', '103FM': '103FM',
+  'יאיר גולן': 'Yair Golan', 'ירון זליכה': 'Yaron Zelekha', 'מסיבת עיתונאים': 'press conference', 'X': 'X', '103FM': '103FM',
   'ועדת החוקה, חוק ומשפט של הכנסת, פרוטוקול 828': 'Knesset Constitution, Law and Justice Committee, protocol 828',
 };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -666,14 +666,12 @@ export const S = {
     notAdvice: 'Not a voting recommendation',
   },
 
-  // The promise tracker (#74). Until the English version is approved, the English page shows heOnly and heLink only.
+  // The promise tracker (#74): the strings needed before its page opens. The rest is in strings.promises.en.js.
   promises: {
     title: 'Promises and actions',
     loading: 'Loading the promises…',
     loadError: 'The promises could not be loaded. Reload the page and try again.',
     ofParty: 'Promises',
-    heOnly: 'Promises and actions: in Hebrew only for now.',
-    heLink: 'Open this page in Hebrew',
   },
 
   links: {

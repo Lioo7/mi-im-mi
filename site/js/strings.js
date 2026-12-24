@@ -708,9 +708,6 @@ export const S = {
     loading: 'טוען את ההבטחות…',
     loadError: 'לא הצלחנו לטעון את ההבטחות. רעננו את העמוד ונסו שוב.',
     ofParty: 'הבטחות מול מעשים',
-    // The English page's one line until the English version is approved (unused in Hebrew).
-    heOnly: 'הבטחות מול מעשים: בעברית בלבד בינתיים.',
-    heLink: 'לעמוד בעברית',
   },
 
   // Quote attribution (links.js): where a quote was published, by source host.
