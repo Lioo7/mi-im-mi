@@ -89,3 +89,9 @@ export const extLink = (url, text, label = '') => `<a href="${esc(url)}" rel="no
  * @returns {string}
  */
 export const fmtNum = (n) => n.toLocaleString('en-US');
+
+// ---------- the promise tracker's texts (#76) ----------
+// The quoted words of one of our Hebrew texts (between ״ and ״), as they stand.
+export const quotedSpans = (/** @type {string} */ he) => [...he.matchAll(/״([^״]+)״/g)].map((m) => m[1]);
+// A section of a Hebrew document, with its letters as the PDF prints them: 19(ז)(1), or a letter alone, (ד).
+export const SECTION_REF = /\d*(?:\(\d+\))*\([\u05D0-\u05EA]{1,2}\)(?:\((?:\d+|[\u05D0-\u05EA]{1,2})\))*/g;

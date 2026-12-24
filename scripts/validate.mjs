@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, MERGED, exists, readJson, loadData, validateParties, validateTopics, validatePositions, validateResults, validateScenarios, validateGovernment, validateRecommendations, validateEnglish, validateEvidence, validateDownload, DOWNLOAD_DIR, DOWNLOAD_FILES, DATA, CHANGELOG_FILE, validateChangelog, dataFingerprint, README_FILE, readmeFigures, validateReadme, validatePromises } from './lib.mjs';
 
-const { parties, topics, meta, positions, results, scenarios, recommendations, promises } = loadData();
+const { parties, topics, meta, positions, results, scenarios, recommendations, promises, promisesEn } = loadData();
 // The promise tracker (#74): its clause texts are checked against the agreements' text layers where the research is
 // (research/agreements/, gitignored); elsewhere that one check is skipped, and said so below.
 const AGREEMENTS = join(ROOT, 'research', 'agreements');
@@ -18,7 +18,7 @@ const errors = [
   ...validateScenarios(meta, scenarios, parties, results),
   ...validateGovernment(meta, scenarios, parties, results),
   ...validateRecommendations(meta, recommendations, parties, results),
-  ...validateEnglish({ parties, meta, results, scenarios, recommendations }),
+  ...validateEnglish({ parties, meta, results, scenarios, recommendations, promises, promisesEn }),
   ...validatePromises(promises, { parties, topics, scenarios, meta, agreementText }),
   ...(() => {
     // The public evidence files, and research/merged.json where it exists, must match the live positions (#40).

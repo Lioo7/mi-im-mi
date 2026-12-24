@@ -8,7 +8,7 @@ import { S as EN } from '../site/js/strings.en.js';
 import { P as PROMISES_HE } from '../site/js/strings.promises.js';
 import { P as PROMISES_EN } from '../site/js/strings.promises.en.js';
 
-const { parties, topics, meta, positions, results, changelog, scenarios, recommendations, promises } = loadData();
+const { parties, topics, meta, positions, results, changelog, scenarios, recommendations, promises, promisesEn } = loadData();
 
 import { unquoted } from './text.mjs';
 
@@ -56,6 +56,13 @@ const promiseTexts = (d) => !d ? [] : [
   ...Object.entries(d.mkNotes).flatMap(([p, ns]) => ns.map((n) => [`mkNote ${p}`, n.he])),
   ...Object.entries(d.relatedStatements).flatMap(([p, ss]) => ss.flatMap((x) => [[`related ${p}`, x.channel], [`related ${p}`, x.note]])),
 ].filter(([, t]) => t);
+// Their English (promises.en.json, #76).
+const promiseTextsEn = (d) => !d ? [] : [
+  ...Object.entries(d.items).flatMap(([id, i]) => ['reason', 'note', 'context', 'contextAfter'].map((f) => [`promise ${id} ${f} en`, i[f]])),
+  ...Object.entries(d.evidence).map(([id, t]) => [`evidence ${id} en`, t]),
+  ...Object.entries(d.mkNotes).flatMap(([p, ns]) => ns.map((t) => [`mkNote ${p} en`, t])),
+  ...Object.entries(d.relatedStatements).flatMap(([p, ss]) => ss.flatMap((x) => [[`related ${p} en`, x.channel], [`related ${p} en`, x.note]])),
+].filter(([, t]) => t);
 const TEXTS = {
   he: [
     ...promiseTexts(promises),
@@ -70,6 +77,7 @@ const TEXTS = {
     ...sourceTexts((x) => x),
   ],
   en: [
+    ...promiseTextsEn(promisesEn),
     ...strings(EN).map((s) => ['strings.en.js', s]),
     ...strings(PROMISES_EN).map((s) => ['strings.promises.en.js', s]),
     ...topics.flatMap((t) => topicTexts(t.en).map((s) => [`topic ${t.id} en`, s])),

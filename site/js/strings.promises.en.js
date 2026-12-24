@@ -1,9 +1,12 @@
-// The promise tracker's English strings (#74), loaded with js/promises.js: the twin of strings.promises.js.
+// The promise tracker's English strings (#74), loaded with js/promises.js: the twin of strings.promises.js, with two lines
+// of its own (#76): what "sit with" means, and whose the translations in the evidence are.
+const SIT_WITH = 'In Israeli politics, to “sit with” a party means to be in the same government or coalition.';
 export const P = {
   asOf: 'As of ',
   howLink: 'How the labels are set',
   asymmetry: 'Every party that entered the Knesset is checked by its vote on the government and by its recommendation to the President. Parties that joined the government are also checked by the agreements they signed and by the government\'s decisions, so there are more acts to check them against. Lists that did not pass the threshold have no such acts.',
-  labels: { kept: 'Kept', broken: 'Broken', disputed: 'Disputed', unknown: 'Can\'t be determined', pending: 'Not yet due', passed: 'Past due' },
+  sitWith: SIT_WITH,
+  labels: { kept: 'Kept', broken: 'Broken', disputed: 'Disputed', unknown: 'Can\'t be determined', pending: 'Not yet due', passed: 'Due date has passed' },
   icons: { kept: '✓', broken: '✕', disputed: '⇄', unknown: '–', pending: '◷', passed: '◷' },
   all: 'All',
   byLabel: 'Filter by label',
@@ -16,8 +19,9 @@ export const P = {
   noMatch: 'No commitments match these filters.',
   updated: 'The list was updated',
   evidence: 'What this is based on',
+  quotesNote: 'Quotes here are the site\'s free translation. The Hebrew original is under each one.',
   clauseRef: (title, section, page) => `${title}, section ${section}, p. ${page}`,
-  pdf: 'The agreement (PDF)',
+  pdf: 'The agreement (PDF, in Hebrew)',
   source: 'Source',
   sourceMore: 'Another source',
   mkTitle: 'Notes on Knesset members',
@@ -27,7 +31,7 @@ export const P = {
     collected: ['What was collected.', 'Commitments made before the election (27 Oct 2026) by the parties and their candidates, in their own words. Three kinds: who they will sit with in government, who the government will rely on, and policy commitments. We also searched for statements after the election in which a party admits it did not keep a commitment, with the same search terms for every party, and found no such admission about a specific commitment.'],
     about: ['What the promise is about.', 'Only commitments about what would happen after the election are shown, not about the Knesset or the government that served before it, by what the promise is about and not by when it was made.'],
     shown: ['What is shown.', 'Only commitments whose words, speaker and date were checked against the source. A quote published only in a news outlet\'s translation is shown only when the words were found in the language they were said in. The collection had the same scope for every party, and a party left with few commitments got one more search with the same search terms. How many commitments are shown depends on what was found, and says nothing about how much a party promised. Commitments are ordered by date, newest first, and within a day by a fixed ID, never by label. There are no counts, totals or comparisons between parties.'],
-    basis: ['What a label rests on.', 'Recorded acts: the government\'s composition and the vote on it on 10 Dec 2026 (the Knesset protocol), the recommendations to the President, clauses in agreements the party signed (quoted word for word, with the page), government decisions, and news reports. No source, no label. The agreements\' appendices on military service were not published on an official site, so wording of theirs known only from the media is marked as such next to the quote.'],
+    basis: ['What a label rests on.', 'Recorded acts: the government\'s composition and the vote on it on 10 Dec 2026 (the Knesset protocol), the recommendations to the President, clauses in agreements the party signed (quoted word for word, with the page), government decisions, and news reports. No source, no label. The agreements\' appendices on service were not published on an official site, so wording of theirs known only from the media is marked as such next to the quote.'],
     labelsTitle: 'The labels.',
     labels: [
       ['kept', 'What the party promised happened, and there is a record of it.'],
@@ -38,8 +42,8 @@ export const P = {
     ],
     rulesTitle: 'The rules, the same for every party.',
     rules: [
-      ['Who they will sit with', 'A party that said it would not sit with another party, and both are members of the government: broken. If the other is not a member and its votes were not needed: kept. If it is not a member, but without its votes the government would not have been approved: disputed.'],
-      ['Who the government will rely on', 'The vote recorded in the Knesset on 10 Dec 2026 decides. If the government would not have been approved had the other party voted against, the promise not to rely on it is broken. A party that said there would be no minority government, and joined a government whose members have fewer than 61 seats: broken.'],
+      ['Who they will sit with', `${SIT_WITH} A party that said it would not sit with another party, and both are members of the government: broken. If the other is not a member of the government and its votes were not needed: kept. If it is not a member, but without its votes the government would not have been approved: disputed.`],
+      ['Who the government will rely on', 'The vote recorded in the Knesset on 10 Dec 2026 decides. If the government would not have been approved had the other party voted against, the promise not to rely on it is broken. A party that said it would not be in a minority government, and joined a government whose members have fewer than 61 seats: broken.'],
       ['A promise about a person', 'The person\'s own vote and role are checked, and their party\'s. When they point different ways: disputed.'],
       ['A speaker who acted differently from their party', 'A promise in the party\'s name is checked by the party\'s acts, with a note on the speaker\'s own vote. A personal promise is checked by both, and when they differ: disputed.'],
       ['Several parts in one promise', 'One part the party acted against: broken. Every part happened: kept. Otherwise: can\'t be determined, and the reason says what happened and what can\'t be checked.'],
@@ -48,6 +52,6 @@ export const P = {
       ['A conditional promise', 'When the condition was not met, or the promise is about a government headed by someone who does not head it: can\'t be determined, and the reason names the condition.'],
       ['What the party meant', 'Only by its own recorded words, which are shown as the basis. The site does not decide whether a party is Zionist.'],
     ],
-    mk: ['Notes on Knesset members.', 'Knesset members of the government\'s factions who voted differently from their faction in the investiture vote, or who resigned over their commitments, are mentioned in a note at the end of the page. It is a note on a person, not a label of the party. Statements made after the election are shown there too, and change no label.'],
+    mk: ['Notes on Knesset members.', 'Knesset members of the government\'s factions who voted differently from their faction in the confidence vote, or who resigned over their commitments, are mentioned in a note at the end of the page. It is a note on a person, not a label of the party. Statements made after the election are shown there too, and change no label.'],
   },
 };

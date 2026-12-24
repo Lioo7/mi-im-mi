@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REPLY_KINDS, contextFor, PROMISE_STATUSES, PROMISE_KINDS, promiseOrder } from '../site/js/compat.js';
+import { NAMES } from '../site/js/strings.en.js';
+import { quotedSpans, SECTION_REF } from '../site/js/html.js';
 import { S as HE } from '../site/js/strings.js';
 import { S as EN } from '../site/js/strings.en.js';
 
@@ -14,7 +16,7 @@ import { S as EN } from '../site/js/strings.en.js';
  * @typedef {{ parties: import('../site/js/compat.js').Party[], topics: import('../site/js/compat.js').Topic[],
  *   meta: import('../site/js/compat.js').Meta, positions: import('../site/js/compat.js').Position[],
  *   results: import('../site/js/compat.js').Results | null, scenarios: Rec | null, recommendations: Rec | null,
- *   changelog: Rec | null, promises: Rec | null }} Data
+ *   changelog: Rec | null, promises: Rec | null, promisesEn: Rec | null }} Data
  */
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,6 +33,7 @@ export const RESULTS_FILE = 'results-26.json';
 export const SCENARIOS_FILE = 'scenarios.json';
 export const RECOMMENDATIONS_FILE = 'recommendations.json';
 export const PROMISES_FILE = 'promises.json';
+export const PROMISES_EN_FILE = 'promises.en.json';
 
 /** @returns {Data} */
 export function loadData() {
@@ -44,6 +47,7 @@ export function loadData() {
     recommendations: exists(join(DATA, RECOMMENDATIONS_FILE)) ? readJson(join(DATA, RECOMMENDATIONS_FILE)) : null,
     changelog: exists(join(DATA, 'changelog.json')) ? readJson(join(DATA, 'changelog.json')) : null,
     promises: exists(join(DATA, PROMISES_FILE)) ? readJson(join(DATA, PROMISES_FILE)) : null,
+    promisesEn: exists(join(DATA, PROMISES_EN_FILE)) ? readJson(join(DATA, PROMISES_EN_FILE)) : null,
   };
 }
 
@@ -382,8 +386,11 @@ export const AXIS_NUMBER = /(?<![\d.,])[+\-−–]?[012](?![\d.,]?\d)/;
 
 // The English version (#3): every Hebrew text field in parties, meta, results and scenarios has an `en` twin, and
 // an English text carries no Hebrew except a ballot letter in parentheses.
-/** @param {Pick<Data, 'parties' | 'meta' | 'results' | 'scenarios' | 'recommendations'>} data @returns {string[]} */
-export function validateEnglish({ parties, meta, results, scenarios, recommendations }) {
+/**
+ * @param {Pick<Data, 'parties' | 'meta' | 'results' | 'scenarios' | 'recommendations'> & Partial<Pick<Data, 'promises' | 'promisesEn'>>} data
+ * @returns {string[]}
+ */
+export function validateEnglish({ parties, meta, results, scenarios, recommendations, promises, promisesEn }) {
   /** @type {string[]} */
   const errors = [];
   /** @param {unknown} v */
@@ -408,6 +415,7 @@ export function validateEnglish({ parties, meta, results, scenarios, recommendat
     for (const src of n.sources ?? []) need(`government note ${i + 1} source ${src.url}`, src, ['outlet', 'by']);
   }
   if (recommendations?.mandate) need('recommendations mandate', recommendations.mandate, ['quote']);
+  if (promises) errors.push(...validatePromisesEnglish(promises, promisesEn ?? null, parties));
   return errors;
 }
 
@@ -900,6 +908,114 @@ export function validatePromises(data, { parties, topics, scenarios, meta = null
   for (const [path, u] of urls) {
     if (!/^https?:\/\/\S+$/.test(u)) errors.push(`${path}: not an http(s) URL (${u})`);
     if (isCompilation(u)) errors.push(`${path}: a compilation piece is never a source (${u})`);
+  }
+  return errors;
+}
+
+// ---------- the promise tracker in English (#76) ----------
+// site/data/promises.en.json, written by scripts/build-promises-en.mjs: the English of every Hebrew text in promises.json,
+// by the same ids. Labels, dates, links and the order are only in promises.json. `of` holds a hash of the Hebrew each entry
+// translates, so a Hebrew text that changes later fails until its English is reviewed.
+/** @param {unknown} v */
+const shortHash = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 8);
+const ITEM_TEXTS = ['quote', 'context', 'contextAfter', 'reason', 'note'];
+/** @param {Rec} d promises.json @returns {{ items: Record<string, string>, evidence: Record<string, string>, rest: string }} */
+export function promiseHashes(d) {
+  return {
+    items: Object.fromEntries(d.items.map((/** @type {Rec} */ i) => [i.id, shortHash([i.speaker, ...ITEM_TEXTS.map((f) => i[f] ?? null)])])),
+    evidence: Object.fromEntries(Object.entries(d.evidence).map(([id, e]) => [id, shortHash([e.he, e.clause ?? null])])),
+    rest: shortHash([Object.entries(d.agreements).map(([id, a]) => [id, a.title]), d.mkNotes, d.relatedStatements]),
+  };
+}
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// Every number of a Hebrew text as its English should have it: 10.12.2026 is "10 Dec 2026", השבעה באוקטובר is October 7.
+/** @param {string} s */
+const numbersOf = (s) => (s.match(/\d+/g) ?? []).sort().join(' ');
+/** @param {string} he */
+const heNumbers = (he) => numbersOf(he.replace(/(\d{1,2})\.(\d{1,2})\.(\d{4})/g, '$1 $3').replace(/השבעה באוקטובר/g, '7'));
+/** @param {string} he */
+const heMonths = (he) => [...he.matchAll(/\d{1,2}\.(\d{1,2})\.\d{4}/g)].map((m) => MONTHS_EN[Number(m[1]) - 1]);
+
+/** @param {Rec} d promises.json @param {Rec | null} en promises.en.json @param {Rec[]} parties @returns {string[]} */
+export function validatePromisesEnglish(d, en, parties) {
+  if (!en) return ['promises (en): promises.en.json is missing (node scripts/build-promises-en.mjs)'];
+  /** @type {string[]} */
+  const errors = [];
+  // One Hebrew text of ours has one English everywhere.
+  /** @type {Map<string, string>} */
+  const seen = new Map();
+  /** @param {string} at @param {string | null | undefined} he @param {unknown} t @param {{ ours?: boolean, exact?: boolean }} [opts] */
+  const pair = (at, he, t, { ours = true, exact = true } = {}) => {
+    if (he == null) { if (t != null) errors.push(`${at}: English with no Hebrew`); return; }
+    // No Hebrew or Arabic, except a section letter in parentheses, as the Hebrew PDF prints it.
+    if (typeof t !== 'string' || !t.trim() || /[\u0590-\u06FF]/.test(t.replace(/\([\u05D0-\u05EA]{1,2}\)/g, ''))) { errors.push(`${at}: missing or non-English`); return; }
+    /** @param {string} s */
+    const tokens = (s) => [...new Set([...s.matchAll(TOKEN)].map((m) => m[0]))].sort().join(' ');
+    if (tokens(he) !== tokens(t)) errors.push(`${at}: party tokens differ from the Hebrew (${tokens(he)} / ${tokens(t)})`);
+    if (/[{}]/.test(t.replace(TOKEN, ''))) errors.push(`${at}: a brace outside a token`);
+    if (!exact) return;
+    if (heNumbers(he) !== numbersOf(t)) errors.push(`${at}: numbers differ from the Hebrew (${heNumbers(he)} / ${numbersOf(t)})`);
+    for (const m of heMonths(he)) if (!t.includes(m)) errors.push(`${at}: no ${m} in the English`);
+    /** @param {string} s */
+    const refs = (s) => (s.match(SECTION_REF) ?? []).filter((r) => /^\d/.test(r)).sort().join(' ');
+    if (refs(he) !== refs(t)) errors.push(`${at}: section references differ from the Hebrew (${refs(he)} / ${refs(t)})`);
+    if (!ours) return;
+    const q = (t.match(/“[^“”]+”/g) ?? []).length;
+    if (q !== quotedSpans(he).length || /[“”]/.test(t.replace(/“[^“”]+”/g, ''))) errors.push(`${at}: ${q} quoted spans, the Hebrew has ${quotedSpans(he).length}`);
+    const was = seen.get(he);
+    if (was != null && was !== t) errors.push(`${at}: the same Hebrew has another English elsewhere`);
+    seen.set(he, t);
+  };
+  /** @param {string} what @param {Rec | undefined} got @param {string[]} want */
+  const sameKeys = (what, got, want) => {
+    for (const k of want) if (!(k in (got ?? {}))) errors.push(`promises (en) ${what} ${k}: missing`);
+    for (const k of Object.keys(got ?? {})) if (!want.includes(k)) errors.push(`promises (en) ${what} ${k}: not in the Hebrew data`);
+  };
+  const now = promiseHashes(d);
+  /** @param {string} at @param {string} a @param {string} [b] */
+  const fresh = (at, a, b) => { if (a !== b) errors.push(`${at}: the Hebrew changed since it was translated`); };
+
+  sameKeys('item', en.items, d.items.map((/** @type {Rec} */ i) => i.id));
+  for (const i of d.items) {
+    const t = en.items?.[i.id];
+    if (!t) continue;
+    fresh(`promise ${i.id} (en)`, now.items[i.id], en.of?.items?.[i.id]);
+    for (const f of ITEM_TEXTS) pair(`promise ${i.id} (en) ${f}`, i[f], t[f], { ours: f !== 'quote', exact: !(f === 'quote' && /[\u0600-\u06FF]/.test(i.quote)) });
+  }
+  sameKeys('evidence', en.evidence, Object.keys(d.evidence));
+  for (const [id, e] of Object.entries(d.evidence)) {
+    if (!en.evidence?.[id]) continue;
+    fresh(`evidence ${id} (en)`, now.evidence[id], en.of?.evidence?.[id]);
+    pair(`evidence ${id} (en)`, e.he, en.evidence[id]);
+    if (e.media && !/from the media/.test(en.evidence[id])) errors.push(`evidence ${id} (en): must say it is from the media`);
+    const s = e.clause?.section;
+    if (s && /[\u05D0-\u05EA]{2}/.test(s) && !/^\d+ \([a-z]+\)$/.test(en.sections?.[s] ?? '')) errors.push(`evidence ${id} (en): section "${s}" has no English name`);
+  }
+  fresh('agreements, MK notes and post-election statements (en)', now.rest, en.of?.rest);
+  sameKeys('agreement', en.agreements, Object.keys(d.agreements));
+  for (const [id, a] of Object.entries(d.agreements)) pair(`agreement ${id} (en)`, a.title, en.agreements?.[id]);
+  // People: one spelling on the whole site (the approved leaders in parties.json, and NAMES).
+  /** @type {Record<string, string>} */
+  const known = { ...NAMES, ...Object.fromEntries(parties.map((p) => [p.leader, p.en?.leader])) };
+  const heParty = Object.fromEntries(parties.map((p) => [p.id, p.name]));
+  /** @type {Set<string>} */
+  const named = new Set();
+  for (const i of d.items) if (i.speaker !== heParty[i.party]) named.add(i.speaker);
+  for (const n of Object.values(d.mkNotes).flat()) named.add(n.mk);
+  for (const s of Object.values(d.relatedStatements).flat()) for (const x of s.exchange) named.add(x.speaker);
+  sameKeys('speaker', en.speakers, [...named]);
+  for (const [he, t] of Object.entries(en.speakers ?? {})) {
+    if (typeof t !== 'string' || !t.trim() || /[\u0590-\u06FF]/.test(t)) errors.push(`speaker ${he} (en): missing or non-English`);
+    if (known[he] && known[he] !== t) errors.push(`speaker ${he} (en): "${t}", elsewhere on the site "${known[he]}"`);
+  }
+  sameKeys('mkNotes', en.mkNotes, Object.keys(d.mkNotes));
+  for (const [p, ns] of Object.entries(d.mkNotes)) for (const [i, n] of ns.entries()) pair(`mkNote ${p} ${i + 1} (en)`, n.he, en.mkNotes?.[p]?.[i]);
+  sameKeys('relatedStatements', en.relatedStatements, Object.keys(d.relatedStatements));
+  for (const [p, ss] of Object.entries(d.relatedStatements)) for (const [i, s] of ss.entries()) {
+    const at = `statement ${p} ${i + 1} (en)`, t = en.relatedStatements?.[p]?.[i];
+    pair(`${at} channel`, s.channel, t?.channel);
+    pair(`${at} note`, s.note, t?.note);
+    s.exchange.forEach((/** @type {Rec} */ x, /** @type {number} */ k) => pair(`${at} exchange ${k + 1}`, x.text, t?.exchange?.[k], { ours: false }));
   }
   return errors;
 }

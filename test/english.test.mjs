@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadData, validateEnglish, validatePositions } from '../scripts/lib.mjs';
+import { loadData, validateEnglish, validatePositions, validatePromisesEnglish, promiseHashes } from '../scripts/lib.mjs';
 import { S as EN, NAMES } from '../site/js/strings.en.js';
 import { S as HE } from '../site/js/strings.js';
 import { quoteAttribution, correctionMailto, SITE_TRANSLATOR } from '../site/js/links.js';
@@ -141,4 +141,40 @@ test('a year-only source date reads as a year in both languages', () => {
   assert.equal(EN.sheet.date(EN.fmtDate('2026-07-02')), 'dated 2 Jul 2026');
   assert.equal(HE.sheet.date(HE.fmtDate('2006')), 'משנת 2006');
   assert.equal(HE.sheet.date(HE.fmtDate('2026-07-02')), 'מתאריך 2.7.2026');
+});
+
+// The promise tracker in English (#76): complete, and every rule fails on a broken copy.
+test('validatePromisesEnglish: the live file passes, and a missing file fails', () => {
+  assert.deepEqual(validatePromisesEnglish(data.promises, data.promisesEn, data.parties), []);
+  assert.match(validateEnglish({ ...data, promisesEn: null }).join(), /promises\.en\.json is missing/);
+});
+
+test('validatePromisesEnglish: missing, extra, stale, Hebrew, tokens, numbers, dates, sections, quotes, names', () => {
+  const run = (change) => {
+    const d = structuredClone(data.promises), en = structuredClone(data.promisesEn);
+    change(en, d);
+    return validatePromisesEnglish(d, en, data.parties).join('\n');
+  };
+  assert.match(run((en) => { delete en.items.J012; }), /item J012: missing/);
+  assert.match(run((en) => { en.items.X1 = en.items.J012; }), /item X1: not in the Hebrew data/);
+  assert.match(run((en) => { delete en.items.J012.reason; }), /J012 \(en\) reason: missing or non-English/);
+  assert.match(run((en) => { delete en.items.J012.note; }), /J012 \(en\) note: missing/);
+  assert.match(run((en) => { en.items.J022.note = 'New.'; }), /J022 \(en\) note: English with no Hebrew/);
+  assert.match(run((en) => { en.items.J012.quote += ' שלום'; }), /J012 \(en\) quote: missing or non-English/);
+  assert.match(run((en) => { en.items.J012.quote += ' سلام'; }), /J012 \(en\) quote: missing or non-English/);
+  assert.match(run((en, d) => { d.items.find((i) => i.id === 'J012').quote += '.'; }), /J012 \(en\): the Hebrew changed/);
+  assert.match(run((en, d) => { d.evidence.gov.he += '.'; }), /evidence gov \(en\): the Hebrew changed/);
+  assert.match(run((en, d) => { d.mkNotes.yashar[0].he += '.'; }), /MK notes and post-election statements \(en\): the Hebrew changed/);
+  assert.match(run((en) => { en.items.J022.reason = en.items.J022.reason.replace('{party:utj}', 'United Torah Judaism'); }), /J022 \(en\) reason: party tokens differ/);
+  assert.match(run((en) => { en.evidence.vote = en.evidence.vote.replace('58', '85'); }), /evidence vote \(en\): numbers differ/);
+  assert.match(run((en) => { en.evidence.gov = en.evidence.gov.replace('Dec', 'Nov'); }), /evidence gov \(en\): no Dec/);
+  assert.match(run((en) => { en.evidence.U19z1 = en.evidence.U19z1.replace('(ז)', '(ח)'); }), /evidence U19z1 \(en\): section references differ/);
+  assert.match(run((en) => { en.evidence.U12 = en.evidence.U12.replace(/[“”]/g, ''); }), /evidence U12 \(en\): 0 quoted spans, the Hebrew has 1/);
+  assert.match(run((en) => { en.evidence.plan = en.evidence.plan.replace('from the media', 'from a report'); }), /must say it is from the media/);
+  assert.match(run((en) => { en.items.J023.reason += ' More.'; }), /the same Hebrew has another English elsewhere/);
+  assert.match(run((en) => { en.speakers['ירון זליכה'] = 'Yaron Zelicha'; }), /"Yaron Zelicha", elsewhere on the site "Yaron Zelekha"/);
+  assert.match(run((en) => { en.sections = {}; }), /section "12 \(פתיח\)" has no English name/);
+  assert.match(run((en) => { en.agreements.utj = ''; }), /agreement utj \(en\): missing/);
+  assert.match(run((en) => { en.relatedStatements.yashar[0].exchange.pop(); }), /exchange 2: missing/);
+  assert.equal(JSON.stringify(promiseHashes(data.promises)), JSON.stringify(data.promisesEn.of));
 });
