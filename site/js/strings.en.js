@@ -671,7 +671,7 @@ export const S = {
     title: 'Promises and actions',
     loading: 'Loading the promises…',
     loadError: 'The promises could not be loaded. Reload the page and try again.',
-    ofParty: 'Promises',
+    ofParty: 'Promises and actions',
   },
 
   links: {
