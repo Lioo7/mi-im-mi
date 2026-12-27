@@ -2,7 +2,7 @@
 // Usage: node scripts/validate.mjs
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, MERGED, exists, readJson, loadData, validateParties, validateTopics, validatePositions, validateResults, validateScenarios, validateGovernment, validateRecommendations, validateEnglish, validateEvidence, validateDownload, DOWNLOAD_DIR, DOWNLOAD_FILES, DATA, CHANGELOG_FILE, validateChangelog, dataFingerprint, README_FILE, readmeFigures, validateReadme, validatePromises } from './lib.mjs';
+import { ROOT, MERGED, exists, readJson, loadData, validateParties, validateTopics, validatePositions, validateResults, validateScenarios, validateGovernment, validateRecommendations, validateEnglish, validateEvidence, validateDownload, DOWNLOAD_DIR, DOWNLOAD_FILES, DATA, CHANGELOG_FILE, validateChangelog, dataFingerprint, README_FILE, readmeFigures, validateReadme, validatePromises, validateSharedQuotes } from './lib.mjs';
 
 const { parties, topics, meta, positions, results, scenarios, recommendations, promises, promisesEn } = loadData();
 // The promise tracker (#74): its clause texts are checked against the agreements' text layers where the research is
@@ -20,6 +20,7 @@ const errors = [
   ...validateRecommendations(meta, recommendations, parties, results),
   ...validateEnglish({ parties, meta, results, scenarios, recommendations, promises, promisesEn }),
   ...validatePromises(promises, { parties, topics, scenarios, meta, agreementText }),
+  ...validateSharedQuotes(positions, promises, promisesEn),
   ...(() => {
     // The public evidence files, and research/merged.json where it exists, must match the live positions (#40).
     const ev = join(ROOT, 'docs', 'research', 'evidence');

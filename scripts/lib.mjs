@@ -1022,6 +1022,50 @@ export function validatePromisesEnglish(d, en, parties) {
   return errors;
 }
 
+// One quote has one English: a quote, or a full sentence of it, that is in both positions.json (the quote or the red-line
+// quote) and promises.json must be translated the same way in both. Closing punctuation is ignored.
+/** @param {string} s */
+const bareSentence = (s) => s.trim().replace(/[\s.!?…,"'״”’]+$/, '');
+/** @param {string} s */
+const sentencesOf = (s) => s.split(/(?<=[.!?…]["'״”’]?)\s+/).map(bareSentence).filter(Boolean);
+
+/** @param {Rec[]} positions @param {Rec | null} d promises.json @param {Rec | null} en promises.en.json @returns {string[]} */
+export function validateSharedQuotes(positions, d, en) {
+  if (!d || !en) return [];
+  /** @type {string[]} */
+  const errors = [];
+  /** @type {{ at: string, quote: string, t: string }[]} */
+  const ours = [];
+  /** @type {typeof ours} */
+  const theirs = [];
+  /** @param {typeof ours} list @param {string} at @param {unknown} quote @param {unknown} t */
+  const add = (list, at, quote, t) => { if (typeof quote === 'string' && typeof t === 'string') list.push({ at, quote, t }); };
+  for (const p of positions) {
+    add(ours, `${key(p)} quote`, p.quote, p.quoteTranslationEn);
+    add(ours, `${key(p)} red-line quote`, p.redLineQuote, p.redLineQuoteTranslationEn);
+  }
+  for (const i of d.items) add(theirs, `promise ${i.id}`, i.quote, en.items?.[i.id]?.quote);
+  for (const [p, ss] of Object.entries(d.relatedStatements ?? {})) for (const [i, s] of ss.entries()) {
+    s.exchange.forEach((/** @type {Rec} */ x, /** @type {number} */ k) => add(theirs, `statement ${p} ${i + 1} exchange ${k + 1}`, x.text, en.relatedStatements?.[p]?.[i]?.exchange?.[k]));
+  }
+  for (const a of ours) for (const b of theirs) {
+    const at = `${a.at} and ${b.at} (en)`;
+    if (bareSentence(a.quote) === bareSentence(b.quote)) {
+      if (bareSentence(a.t) !== bareSentence(b.t)) errors.push(`${at}: the same quote has two translations ("${a.t}" / "${b.t}")`);
+      continue;
+    }
+    const [aHe, bHe, aEn, bEn] = [a.quote, b.quote, a.t, b.t].map(sentencesOf);
+    if (!aHe.some((s) => bHe.includes(s))) continue;
+    // The sentences are paired by their place in the quote, so each translation keeps the original's sentences.
+    if (aHe.length !== aEn.length || bHe.length !== bEn.length) { errors.push(`${at}: a shared sentence can't be compared, translate sentence by sentence`); continue; }
+    aHe.forEach((s, i) => {
+      const k = bHe.indexOf(s);
+      if (k >= 0 && aEn[i] !== bEn[k]) errors.push(`${at}: the same sentence has two translations ("${aEn[i]}" / "${bEn[k]}")`);
+    });
+  }
+  return errors;
+}
+
 // ---------- README figures ----------
 // The README's current data figures, computed from site/data. validate fails when the Hebrew or the English section
 // states a different number, or no longer states one (so a figure can't silently go stale). Historical figures (the

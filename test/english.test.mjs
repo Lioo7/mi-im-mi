@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadData, validateEnglish, validatePositions, validatePromisesEnglish, promiseHashes } from '../scripts/lib.mjs';
+import { loadData, validateEnglish, validatePositions, validatePromisesEnglish, validateSharedQuotes, promiseHashes } from '../scripts/lib.mjs';
 import { S as EN, NAMES } from '../site/js/strings.en.js';
 import { S as HE } from '../site/js/strings.js';
 import { quoteAttribution, correctionMailto, SITE_TRANSLATOR } from '../site/js/links.js';
@@ -177,4 +177,21 @@ test('validatePromisesEnglish: missing, extra, stale, Hebrew, tokens, numbers, d
   assert.match(run((en) => { en.agreements.utj = ''; }), /agreement utj \(en\): missing/);
   assert.match(run((en) => { en.relatedStatements.yashar[0].exchange.pop(); }), /exchange 2: missing/);
   assert.equal(JSON.stringify(promiseHashes(data.promises)), JSON.stringify(data.promisesEn.of));
+});
+
+test('validateSharedQuotes: a quote, or a sentence of it, in both files has one English', () => {
+  assert.deepEqual(validateSharedQuotes(data.positions, data.promises, data.promisesEn), []);
+  const run = (change) => {
+    const pos = structuredClone(data.positions), en = structuredClone(data.promisesEn);
+    change(en.items, (party, topic) => pos.find((p) => p.partyId === party && p.topicId === topic));
+    return validateSharedQuotes(pos, data.promises, en).join('\n');
+  };
+  // The case that started it: one quote, two translations.
+  assert.match(run((items) => { items.J094.quote = items.J094.quote.replace('a euphemism', 'a laundered name'); }), /religious-zionism\|inquiry quote and promise J094 \(en\): the same quote has two translations/);
+  // A red-line quote that is one sentence of a longer promise.
+  assert.match(run((items) => { items.C003.quote = items.C003.quote.replace('an entry condition', 'a condition'); }), /together\|draft red-line quote and promise C003 \(en\): the same sentence has two translations/);
+  assert.equal(run((items) => { items.C003.quote = items.C003.quote.replace('flagship', 'main'); }), '');
+  assert.match(run((items) => { items.C003.quote = items.C003.quote.replace('me. This', 'me, and this'); }), /C003 \(en\): a shared sentence can't be compared/);
+  // Closing punctuation is not a difference (J085 has a final period, its position does not).
+  assert.equal(run((items, at) => { at('likud', 'palestinian').quoteTranslationEn += '.'; items.J085.quote = items.J085.quote.replace(/\.$/, ''); }), '');
 });
