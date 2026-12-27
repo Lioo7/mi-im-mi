@@ -744,6 +744,14 @@ export function validateChangelog(log, { parties, topics, positions, fingerprint
   return errors;
 }
 
+// The "updated" date (footer, method page, download) is the date of the newest public changelog entry. A wording fix with
+// no entry doesn't move it.
+/** @param {Rec} meta @param {Rec | null} log @returns {string[]} */
+export function validateDataUpdated(meta, log) {
+  const newest = log?.entries?.[0]?.date;
+  return meta.dataUpdated === newest ? [] : [`meta: dataUpdated is ${meta.dataUpdated}, the newest changelog entry is ${newest}. Set it to that date`];
+}
+
 // ---------- promises (#74) ----------
 // The text layer of the agreement PDFs (pdftotext) mirrors some punctuation around numbers in Hebrew lines. One
 // deterministic normalization, applied the same way to a clause and to its agreement's text before the substring

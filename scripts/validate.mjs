@@ -2,7 +2,7 @@
 // Usage: node scripts/validate.mjs
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, MERGED, exists, readJson, loadData, validateParties, validateTopics, validatePositions, validateResults, validateScenarios, validateGovernment, validateRecommendations, validateEnglish, validateEvidence, validateDownload, DOWNLOAD_DIR, DOWNLOAD_FILES, DATA, CHANGELOG_FILE, validateChangelog, dataFingerprint, README_FILE, readmeFigures, validateReadme, validatePromises, validateSharedQuotes } from './lib.mjs';
+import { ROOT, MERGED, exists, readJson, loadData, validateParties, validateTopics, validatePositions, validateResults, validateScenarios, validateGovernment, validateRecommendations, validateEnglish, validateEvidence, validateDownload, DOWNLOAD_DIR, DOWNLOAD_FILES, DATA, CHANGELOG_FILE, validateChangelog, dataFingerprint, README_FILE, readmeFigures, validateReadme, validatePromises, validateSharedQuotes, validateDataUpdated } from './lib.mjs';
 
 const { parties, topics, meta, positions, results, scenarios, recommendations, promises, promisesEn } = loadData();
 // The promise tracker (#74): its clause texts are checked against the agreements' text layers where the research is
@@ -37,6 +37,7 @@ const errors = [
   // The data changelog: well-formed, in step with positions.json, and reviewed since the last data change (#19).
   ...validateChangelog(exists(join(DATA, CHANGELOG_FILE)) ? readJson(join(DATA, CHANGELOG_FILE)) : null,
     { parties, topics, positions, fingerprint: dataFingerprint() }),
+  ...validateDataUpdated(meta, exists(join(DATA, CHANGELOG_FILE)) ? readJson(join(DATA, CHANGELOG_FILE)) : null),
   // The README's data figures, in both languages, must be what site/data has now.
   ...validateReadme(readFileSync(README_FILE, 'utf8'), readmeFigures({ parties, topics, positions, scenarios })),
 ];

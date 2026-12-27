@@ -247,6 +247,15 @@ function changesErrors(lng, got) {
     return got[i].date === e.date && got[i].kind === e.kind && got[i].text === want ? [] : [`entry ${i + 1}: expected "${want}", got "${got[i].text}"`];
   });
 }
+// The "updated" date in the footer and at the end of the method page: the newest changelog entry's, in the page's language.
+const UPDATED_JS = `[document.querySelector('#footer .f-meta')?.textContent ?? '', document.querySelector('#method .method-end + p')?.textContent ?? '']`;
+function updatedErrors(lng, [footer, method]) {
+  const T = lng === 'he' ? S : EN;
+  const d = T.fmtDate(loadData().changelog.entries[0].date);
+  const wantFooter = `${T.updated(d)} · ${T.footer.notAdvice}`;
+  return [...(footer === wantFooter ? [] : [`footer: expected "${wantFooter}", got "${footer}"`]),
+    ...(method === T.method.updated(d) ? [] : [`method page: expected "${T.method.updated(d)}", got "${method}"`])];
+}
 const CARD_JS = `(() => { const h = document.querySelector('#results-coalition'); const t = (e) => e ? e.innerText.replace(/\\s+/g, ' ').trim() : null;
   const lines = [...h.querySelectorAll(':scope > .coalition-line')]; const o = document.querySelector('#results .overall');
   const bd = o?.querySelector('.breakdown'); const ob = o?.querySelector('.outside-block');
@@ -1018,6 +1027,7 @@ try {
         for (const e of powerErrors('he', await evaluate(POWER_JS))) errors.push(`[${current}] power: ${e}`);
         await waitFor(() => evaluate("document.querySelectorAll('#changes-list li').length > 0")).catch(() => {});
         for (const e of changesErrors('he', await evaluate(CHANGES_JS))) errors.push(`[${current}] changes: ${e}`);
+        for (const e of updatedErrors('he', await evaluate(UPDATED_JS))) errors.push(`[${current}] updated date: ${e}`);
       }
       if (expectView === 'method' && RESULTS) {
         const joint = await evaluate("(() => { const h = [...document.querySelectorAll('#method h3')].find((x) => x.textContent.includes('רשימות משותפות')); const src = h?.nextElementSibling; const ul = src?.nextElementSibling; return src?.classList.contains('seat-src') && /5 להציונות הדתית ו-1 לזהות/.test(ul?.innerText ?? '') ? 'ok' : 'missing'; })()");
@@ -2353,6 +2363,7 @@ try {
         for (const e of powerErrors('en', await evaluate(POWER_JS))) errors.push(`[${current}] power: ${e}`);
         await waitFor(() => evaluate("document.querySelectorAll('#changes-list li').length > 0")).catch(() => {});
         for (const e of changesErrors('en', await evaluate(CHANGES_JS))) errors.push(`[${current}] changes: ${e}`);
+        for (const e of updatedErrors('en', await evaluate(UPDATED_JS))) errors.push(`[${current}] updated date: ${e}`);
         // The list loads after the first check for Hebrew, so check again now that it is there.
         const late = await evaluate(HEBREW_OUTSIDE);
         if (late) errors.push(`[${current}] Hebrew text outside lang="he" in the changes list: ${late}`);

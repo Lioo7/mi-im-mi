@@ -2,9 +2,9 @@
 // last data change.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadData, validateChangelog, dataFingerprint } from '../scripts/lib.mjs';
+import { loadData, validateChangelog, validateDataUpdated, dataFingerprint } from '../scripts/lib.mjs';
 
-const { parties, topics, positions, changelog } = loadData();
+const { meta, parties, topics, positions, changelog } = loadData();
 const ctx = { parties, topics, positions, fingerprint: dataFingerprint() };
 const check = (log, c = ctx) => validateChangelog(log, c).join('\n');
 const withEntries = (...entries) => ({ ...changelog, entries });
@@ -36,4 +36,12 @@ test('a placement entry has no text, and the newest one for a cell matches the l
   assert.match(check(withEntries({ ...pl, from: zehutCrime })), /must be different/);
   // An older entry for the same cell may name an earlier position.
   assert.equal(check(withEntries(pl, { ...pl, date: '2026-11-01', from: 0, to: 1 })), '');
+});
+
+test('dataUpdated is the date of the newest entry', () => {
+  assert.deepEqual(validateDataUpdated(meta, changelog), []);
+  // A new entry without the date fails, and so does a date with no entry.
+  assert.match(validateDataUpdated(meta, withEntries({ ...text, date: '2027-01-02' }, ...changelog.entries)).join(), /newest changelog entry is 2027-01-02/);
+  assert.match(validateDataUpdated({ ...meta, dataUpdated: '2027-01-02' }, changelog).join(), /dataUpdated is 2027-01-02/);
+  assert.equal(validateDataUpdated(meta, null).length, 1);
 });
